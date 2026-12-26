@@ -4,7 +4,7 @@
 
 The canonical shared instructions and usage-limit policy are in place. All three CLI instruction-loading smoke tests passed. Phase 1 final acceptance remains **BLOCKED** on Codex tool-call compatibility and Claude Code default-model discovery.
 
-This phase does not implement the orchestrator, approval service, MCP server, OS sandbox, or CLI installers.
+This phase does not implement Zinjira, the approval service, the MCP server, an OS sandbox, or CLI installers.
 
 ## Instruction discovery
 
@@ -19,7 +19,7 @@ This phase does not implement the orchestrator, approval service, MCP server, OS
 - OpenCode CLI/agent: primary implementation agent.
 - Codex CLI: optional one-shot Planner; specification only.
 - Claude Code CLI: optional independent Reviewer; diff-only.
-- MIZ orchestrator: future task lifecycle and adapters; not yet implemented.
+- Zinjira: future task lifecycle and adapters; not yet implemented.
 - MIZ security/approval engine: future independent enforcement layer; not yet implemented.
 
 ## Task lifecycle contract

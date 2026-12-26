@@ -1,7 +1,7 @@
 /**
  * MIZ event handler.
  *
- * Simple in-process event bus for task lifecycle events. Used by the orchestrator
+ * Simple in-process event bus for task lifecycle events. Used by Zinjira
  * to decouple state transitions from side effects (logging, notifications, UI updates).
  */
 

@@ -2,8 +2,8 @@
  * MIZ Codex session tracker.
  *
  * Wraps a CodexAdapter start result into a durable session record that the
- * orchestrator can monitor and cancel. Codex runs as a one-shot Planner:
- * specification output only — no file writes, no implementation commands,
+ * Zinjira can monitor and cancel. Codex runs as an optional Planner or
+ * Reviewer non-execution role — no file writes, no implementation commands,
  * no Git state changes. All protected operations route through the approval
  * brokers.
  */
@@ -34,12 +34,14 @@ export class CodexSessionTracker {
     taskBrief: string,
     cwd: string,
     timeoutMs: number,
+    role?: "planner" | "reviewer",
   ): Promise<{ session: CodexSession; result: AgentResult }> {
     const result = await this.adapter.start({
       session,
       taskBrief,
       workingDirectory: cwd,
       timeoutMs,
+      ...(role ? { role } : {}),
     });
 
     const startedAt = new Date();

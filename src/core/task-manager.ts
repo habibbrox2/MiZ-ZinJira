@@ -15,21 +15,40 @@ import { EventHandler } from "./event-handler.js";
 import { SqlPersistence } from "./persistence.js";
 import { TaskOrchestrationStore } from "./task-orchestration-store.js";
 
+export interface TaskCompletionGuardContext {
+  taskId: string;
+  projectId: string;
+  task: TaskImport;
+}
+
+export interface TaskCompletionGuardResult {
+  allowed: boolean;
+  reason?: string;
+}
+
+export type TaskCompletionGuard = (
+  context: TaskCompletionGuardContext,
+) => TaskCompletionGuardResult | Promise<TaskCompletionGuardResult>;
+
 export interface TaskManagerOptions {
   persistence: SqlPersistence;
   events: EventHandler;
   orchestrationStore?: TaskOrchestrationStore;
+  /** Optional fail-closed guard for direct COMPLETED transitions (for example localization quality). */
+  completionGuard?: TaskCompletionGuard;
 }
 
 export class TaskManager {
   private persistence: SqlPersistence;
   private events: EventHandler;
   private orchestrationStore?: TaskOrchestrationStore;
+  private completionGuard?: TaskCompletionGuard;
 
   constructor(options: TaskManagerOptions) {
     this.persistence = options.persistence;
     this.events = options.events;
     this.orchestrationStore = options.orchestrationStore;
+    this.completionGuard = options.completionGuard;
   }
 
   async createTask(input: {
@@ -115,6 +134,24 @@ export class TaskManager {
     const result = transition(current.status, nextStatus);
     if (!result.ok) {
       return { ok: false, reason: result.reason ?? "Invalid transition" };
+    }
+
+    if (nextStatus === "COMPLETED" && this.completionGuard) {
+      try {
+        const guard = await this.completionGuard({
+          taskId: id,
+          projectId: current.projectId,
+          task: current,
+        });
+        if (!guard.allowed) {
+          return { ok: false, reason: guard.reason ?? "Task completion guard denied completion" };
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          reason: `Task completion guard failed: ${err instanceof Error ? err.message : "unknown error"}`,
+        };
+      }
     }
 
     const now = new Date().toISOString();

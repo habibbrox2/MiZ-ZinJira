@@ -47,6 +47,16 @@ export interface IntegrationDeps {
   gitService: GitService;
   approvalManager: ApprovalManager;
   orchestrationStore?: TaskOrchestrationStore;
+  /**
+   * Trusted host identity supplied explicitly by the MCP server wiring. It is
+   * used only when a tool call omits `agentId`. If it is absent, a missing
+   * identity fails closed.
+   */
+  trustedHostAgentId?: string;
+  /** Explicit opt-in for the legacy `opencode` host alias. Default false. */
+  allowLegacyOpencodeAlias?: boolean;
+  /** Shared localization gate; when provided, its reports also back the TaskManager completion guard. */
+  localizationGate?: LocalizationGateService;
 }
 
 /** Result shape for MCP tool calls. */
@@ -61,15 +71,43 @@ export class OpencodeIntegration {
   private gitService: GitService;
   private approvalManager: ApprovalManager;
   private orchestrationStore?: TaskOrchestrationStore;
+  private trustedHostAgentId?: string;
+  private allowLegacyOpencodeAlias: boolean;
   private dshBridge?: DeepSeekHarnessBridge;
   private localizationAnalyzer = new LocalizationAnalyzer();
-  private localizationGate = new LocalizationGateService();
+  private localizationGate: LocalizationGateService;
 
   constructor(deps: IntegrationDeps) {
     this.taskManager = deps.taskManager;
     this.gitService = deps.gitService;
     this.approvalManager = deps.approvalManager;
     this.orchestrationStore = deps.orchestrationStore;
+    this.trustedHostAgentId = deps.trustedHostAgentId;
+    this.allowLegacyOpencodeAlias = deps.allowLegacyOpencodeAlias === true;
+    this.localizationGate = deps.localizationGate ?? new LocalizationGateService();
+  }
+
+  /**
+   * Collect a task's changed files from explicit arguments and the latest
+   * persisted queue checkpoint. Locale-style paths in this list require a
+   * localization report before completion.
+   */
+  private async getTaskChangedFiles(taskId: string, args: Record<string, unknown>): Promise<string[]> {
+    const changedFiles: string[] = [];
+    if (Array.isArray(args.changedFiles)) {
+      for (const filePath of args.changedFiles) {
+        if (typeof filePath === "string" && filePath.trim().length > 0) changedFiles.push(filePath);
+      }
+    }
+    if (this.orchestrationStore) {
+      const checkpoint = await this.orchestrationStore.getCheckpoint(taskId);
+      if (checkpoint) {
+        for (const filePath of checkpoint.changedFiles) {
+          if (typeof filePath === "string" && filePath.trim().length > 0) changedFiles.push(filePath);
+        }
+      }
+    }
+    return changedFiles;
   }
 
   private async getDshBridge(): Promise<DeepSeekHarnessBridge> {
@@ -136,6 +174,7 @@ export class OpencodeIntegration {
             nextStatus: { type: "string", enum: [...ALL_STATES] },
             ownerSessionId: { type: "string" },
             lockToken: { type: "string" },
+            changedFiles: { type: "array", items: { type: "string" } },
           },
           required: ["taskId", "nextStatus"],
         },
@@ -191,6 +230,7 @@ export class OpencodeIntegration {
             ownerSessionId: { type: "string" },
             lockToken: { type: "string" },
             outcome: { type: "string", enum: ["completed", "paused", "queued"] },
+            changedFiles: { type: "array", items: { type: "string" } },
           },
           required: ["projectId", "taskId", "ownerSessionId", "lockToken", "outcome"],
         },
@@ -536,10 +576,15 @@ export class OpencodeIntegration {
     const toolName = canonicalToolName(name);
     try {
       // Every MCP tool call passes through the Zinjira exclusive-agent guard.
-      // A missing agentId defaults to the backward-compatible OpenCode host
-      // alias, which resolves to Zinjira. Any explicit non-Zinjira agent fails closed.
+      // A missing agentId uses only the trusted host identity passed by the MCP
+      // server wiring. If that identity is absent, the call fails closed. The
+      // legacy opencode alias works only with explicit configuration.
       const rawArgs = args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
-      const requestedAgent = typeof rawArgs.agentId === "string" ? rawArgs.agentId : "opencode";
+      const hasExplicitAgentId =
+        Object.prototype.hasOwnProperty.call(rawArgs, "agentId") && rawArgs.agentId !== undefined;
+      const requestedAgent = hasExplicitAgentId
+        ? (rawArgs.agentId as string | null | undefined)
+        : this.trustedHostAgentId;
       const projectIdForAuth = typeof rawArgs.projectId === "string" ? rawArgs.projectId : "unknown";
       const taskIdForAuth = typeof rawArgs.taskId === "string" ? rawArgs.taskId : "unknown";
       const authorization = authorizeAgentExecution({
@@ -547,6 +592,7 @@ export class OpencodeIntegration {
         taskId: taskIdForAuth,
         agentId: requestedAgent,
         action: "mcp",
+        allowLegacyOpencodeAlias: this.allowLegacyOpencodeAlias,
       });
       if (!authorization.allowed) {
         return { ok: false, error: `Agent authorization denied (${authorization.ruleId}): ${authorization.reason}` };
@@ -600,7 +646,11 @@ export class OpencodeIntegration {
             lockToken?: string;
           };
           if (nextStatus === "COMPLETED") {
-            const gate = this.localizationGate.checkCompletion({ taskId });
+            const changedFiles = await this.getTaskChangedFiles(
+              taskId,
+              args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>) : {},
+            );
+            const gate = this.localizationGate.checkCompletion({ taskId, changedFiles });
             if (!gate.allowed) {
               return { ok: false, error: `Localization quality gate blocked completion (${gate.status}): ${gate.reason}` };
             }
@@ -659,7 +709,11 @@ export class OpencodeIntegration {
           if (input.outcome === "completed") {
             // Localization completion gate: a task that requires localization
             // validation cannot complete with a missing, stale, invalid, or failed report.
-            const gate = this.localizationGate.checkCompletion({ taskId: input.taskId });
+            const changedFiles = await this.getTaskChangedFiles(
+              input.taskId,
+              args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>) : {},
+            );
+            const gate = this.localizationGate.checkCompletion({ taskId: input.taskId, changedFiles });
             if (!gate.allowed) {
               return { ok: false, error: `Localization quality gate blocked completion (${gate.status}): ${gate.reason}` };
             }

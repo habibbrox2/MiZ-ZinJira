@@ -195,7 +195,7 @@ interface ToolRegistry {
 
 ### 4.2 Protocol Workflow
 ```
-User Request → OpenCode Desktop → Orchestrator → [Planner: Codex] → specification →
+User Request → OpenCode Desktop → Zinjira → [Planner: Codex] → specification →
 [Implementation: OpenCode] → task execution → [Review: Claude] → findings → 
 Verification Engine → quality checks → Approval Service → user approval → 
 Host-Native Process Runner → execution → Audit Log → metadata recording → Final report to User

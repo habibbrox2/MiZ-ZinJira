@@ -32,7 +32,7 @@ function harness() {
 }
 function context(model = { providerID: "openai", modelID: "gpt-test" }) {
   return {
-    sessionID: "session-a", model, system: [], messages: [], options: {}, agent: "build",
+    sessionID: "session-a", model, system: [], messages: [], options: {}, agent: "zinjira",
     tools: {
       write: { description: "write", input: {} },
       bash: { description: "terminal", input: {} },
@@ -115,11 +115,11 @@ describe("Made in Zinjira persistent orchestration plugin", () => {
   it("denies mutation permission without a valid lease", async () => {
     const h = harness(); const cleanup = await (plugin as any).setup(h.ctx);
     try {
-      const action: any = { sessionID: "other-session", action: "write", resources: ["src/a.ts"], effect: "allow" };
+      const action: any = { sessionID: "other-session", agent: "zinjira", action: "write", resources: ["src/a.ts"], effect: "allow" };
       await h.permission()(action);
       expect(action.effect).toBe("deny");
       expect(action.message).toContain("execution lease");
-      const spoofed: any = { sessionID: "other-session", action: "write", resources: ["src/miz_miz_queue_claim_next.ts"], effect: "allow" };
+      const spoofed: any = { sessionID: "other-session", agent: "zinjira", action: "write", resources: ["src/miz_miz_queue_claim_next.ts"], effect: "allow" };
       await h.permission()(spoofed);
       expect(spoofed.effect).toBe("deny");
     } finally { cleanup(); }

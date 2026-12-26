@@ -113,6 +113,42 @@ describe("task manager", () => {
     }
   });
 
+  it("blocks direct COMPLETED transitions when the completion guard denies", async () => {
+    const persistence = new SqlPersistence();
+    await persistence.init();
+    const events = new EventHandler();
+    let guardCalls = 0;
+    const guarded = new TaskManager({
+      persistence,
+      events,
+      completionGuard: () => {
+        guardCalls += 1;
+        return { allowed: false, reason: "localization gate denied completion" };
+      },
+    });
+    try {
+      const task = await guarded.createTask({
+        projectId: "proj_guard",
+        title: "Guarded task",
+        description: "Must not complete without guard approval",
+      });
+      for (const next of [
+        "ANALYZING", "BLUEPRINT_PENDING", "BLUEPRINT_APPROVED", "WORKSPACE_READY",
+        "IMPLEMENTATION_PENDING", "IMPLEMENTING", "VERIFICATION_PENDING", "VERIFYING", "REVIEW_PENDING",
+      ]) {
+        const result = await guarded.transitionTask(task.id, next as any);
+        expect(result.ok).toBe(true);
+      }
+      const denied = await guarded.transitionTask(task.id, "COMPLETED");
+      expect(denied.ok).toBe(false);
+      if (!denied.ok) expect(denied.reason).toContain("localization gate denied completion");
+      expect(guardCalls).toBe(1);
+      expect(guarded.getTask(task.id)?.status).toBe("REVIEW_PENDING");
+    } finally {
+      persistence.close();
+    }
+  });
+
   it("rejects invalid transitions", async () => {
     const task = await manager.createTask({
       projectId: "proj_1",

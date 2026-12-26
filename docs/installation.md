@@ -70,13 +70,13 @@ pnpm run build
 
 This compiles `src/` to `dist/` via `tsc`.
 
-### 5. Start the orchestrator
+### 5. Start Zinjira
 
 ```powershell
 pnpm run dev
 ```
 
-This runs `tsx src/core/orchestrator.ts` — the composition root. It initializes the SQLite persistence layer and task manager.
+This runs `tsx src/core/zinjira.ts` — the composition root. It initializes the SQLite persistence layer and task manager.
 
 ## Optional: OpenCode Desktop MCP integration
 

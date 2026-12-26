@@ -6,6 +6,9 @@ import {
   TaskOrchestrationStore,
   defaultOrchestrationStatePath,
 } from "../../src/core/task-orchestration-store.js";
+import {
+  authorizeAgentExecution,
+} from "../../src/agents/zinjira/agent-policy.js";
 
 const MUTATING_ACTION = /(^|[\s./:_-])(write|edit|patch|bash|shell|terminal|execute)([\s./:_-]|$)/i;
 const QUEUE_TOOL_PREFIXES = ["miz_miz_queue_", "miz_made_in_zinjira_queue_", "miz_queue_", "miz.queue.", "specweft.queue."];
@@ -40,6 +43,34 @@ export default Plugin.define({
       statePath: defaultOrchestrationStatePath(),
       defaultLeaseMs: 5 * 60_000,
          });
+    const allowLegacyOpencodeAlias = process.env.MIZ_ALLOW_LEGACY_OPENCODE_ALIAS === "true";
+    const configuredAgentId = process.env.MIZ_PLUGIN_AGENT_ID?.trim() || "";
+    const sessionAgents = new Map<string, string>();
+    const authorizePlugin = (event: any, action: "plugin" | "queue", taskId?: string) => {
+      const sessionID = typeof event?.sessionID === "string" ? event.sessionID : "";
+      const candidates = [
+        event?.agentId,
+        event?.agentID,
+        typeof event?.agent === "string" ? event.agent : undefined,
+        typeof event?.agent?.id === "string" ? event.agent.id : undefined,
+        typeof event?.agent?.name === "string" ? event.agent.name : undefined,
+      ];
+      const eventIdentity = candidates.find(
+        (value): value is string => typeof value === "string" && value.trim().length > 0,
+      );
+      if (sessionID && eventIdentity) sessionAgents.set(sessionID, eventIdentity.trim());
+      const identity = eventIdentity?.trim() ||
+        (sessionID ? sessionAgents.get(sessionID) : undefined) ||
+        (configuredAgentId || null);
+      const decision = authorizeAgentExecution({
+        projectId,
+        taskId: taskId ?? (typeof event?.taskId === "string" ? event.taskId : "plugin-boundary"),
+        agentId: identity ?? null,
+        action,
+        allowLegacyOpencodeAlias,
+      });
+      return { decision, sessionID };
+    };
  
      const enqueuePrompt = async (event: any, rawText: string) => {
       const taskId = `${event.sessionID}:${event.messageID || randomUUID()}`;
@@ -194,6 +225,16 @@ Task ${resumeMatch[1]} is not resumable right now (not queued, owned by another 
       let lock = await store.getLockStatus(projectId);
       const sessionID = event.sessionID as string;
 
+      const pluginAuth = authorizePlugin(event, "plugin", lock?.taskId);
+      if (!pluginAuth.decision.allowed) {
+        removeWriteTools(event.tools);
+        event.system.push({
+          type: "text",
+          text: `MADE IN ZINJIRA AGENT POLICY DENIAL (${pluginAuth.decision.ruleId}): ${pluginAuth.decision.reason}`,
+        });
+        return;
+      }
+
       if (!lock || Date.parse(lock.expiresAt) <= Date.now()) {
         const pending = await store.listQueue({ projectId, status: "queued" });
         // First eligible task: user-stopped sessions are skipped, matching
@@ -322,6 +363,14 @@ Task ${resumeMatch[1]} is not resumable right now (not queued, owned by another 
       const target = [event.action, ...(event.resources ?? [])].join(" ").toLowerCase();
       if (!MUTATING_ACTION.test(target)) return;
       if (isQueueTool(target)) return;
+
+      const pluginAuth = authorizePlugin(event, "plugin");
+      if (!pluginAuth.decision.allowed) {
+        event.effect = "deny";
+        event.message =
+          `MIZ blocked this write/terminal action: ${pluginAuth.decision.ruleId} (${pluginAuth.decision.reason}).`;
+        return;
+      }
 
       const lock = await store.getLockStatus(projectId);
       const ownsLease = !!lock &&

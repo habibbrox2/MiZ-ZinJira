@@ -22,6 +22,8 @@ import {
 } from "../core/task-orchestration-store.js";
 import { ApprovalManager } from "../security/approval-manager.js";
 import { OpencodeIntegration } from "./opencode-integration.js";
+import { ZINJIRA_AGENT_ID } from "../agents/zinjira/agent-policy.js";
+import { LocalizationGateService, createLocalizationCompletionGuard } from "../localization/quality-gate.js";
 
 async function main() {
   const orchestrationStatePath = defaultOrchestrationStatePath();
@@ -36,10 +38,12 @@ async function main() {
   await orchestrationStore.recoverExpiredLeases();
 
   const events = new EventHandler();
+  const localizationGate = new LocalizationGateService();
   const taskManager = new TaskManager({
     persistence,
     events,
     orchestrationStore,
+    completionGuard: createLocalizationCompletionGuard(localizationGate, orchestrationStore),
   });
 
   // Reconcile non-terminal SQL tasks with the persistent queue. Interrupted
@@ -65,11 +69,19 @@ async function main() {
     policyVersion: "1.0",
     defaultTtlMs: 3600_000,
   });
+  // Trusted host identity is supplied explicitly by this wiring. Missing
+  // agentId in tool arguments uses this identity; it never defaults to the
+  // legacy opencode alias. Legacy alias support needs explicit configuration.
+  const trustedHostAgentId = process.env.MIZ_MCP_HOST_AGENT_ID?.trim() || ZINJIRA_AGENT_ID;
+  const allowLegacyOpencodeAlias = process.env.MIZ_ALLOW_LEGACY_OPENCODE_ALIAS === "true";
   const integration = new OpencodeIntegration({
     taskManager,
     gitService,
     approvalManager,
     orchestrationStore,
+    trustedHostAgentId,
+    allowLegacyOpencodeAlias,
+    localizationGate,
   });
 
   const server = new Server(

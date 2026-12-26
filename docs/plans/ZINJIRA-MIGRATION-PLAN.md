@@ -17,16 +17,18 @@ Non-destructive migration. Existing agent adapters, providers, credentials, and 
 1. Add `src/agents/zinjira/agent-policy.ts` with:
    - `MIZ_AGENT_POLICY = "ZINJIRA_ONLY"`
    - canonical ID `zinjira`, canonical name `Zinjira`
-   - fixed alias map including legacy `opencode`
+   - fixed alias map; legacy `opencode` aliases only with explicit configuration
    - `authorizeAgentExecution`, `resolveCanonicalAgent`, `isAgentAuthorized`
    - metadata-only audit hook
 2. Enforce the guard at the MCP boundary for every tool call.
-3. Keep existing queue/checkpoint/resume/lease/fencing behavior unchanged.
-4. Keep Codex/Claude adapters for their planner/reviewer roles; deny them execution.
+3. Pass a trusted host identity explicitly from `src/mcp/server.ts`. Missing `agentId` fails closed when no trusted host identity is wired.
+4. Keep existing queue/checkpoint/resume/lease/fencing behavior unchanged.
+5. Keep Codex/Claude adapters for their planner/reviewer roles; deny them execution.
 
 ## Compatibility notes
 
-- Existing callers that omit `agentId` are treated as the legacy `opencode` alias → Zinjira. This preserves current tests and plugin behavior.
+- Callers that omit `agentId` use only the trusted host identity passed by the MCP server wiring (`MIZ_MCP_HOST_AGENT_ID`, default `zinjira`). Direct callers with no trusted identity fail closed.
+- Legacy `opencode`/`opencode-agent` aliases are disabled by default. Enable them only with `MIZ_ALLOW_LEGACY_OPENCODE_ALIAS=true` or `allowLegacyOpencodeAlias: true`.
 - Explicit `codex`, `claude`, unknown, empty, or spoofed identities are rejected.
 - No global OpenCode configuration is changed.
 - No other project is affected.

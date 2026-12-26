@@ -9,11 +9,18 @@
  * Design notes:
  * - Authorization uses a stable internal agent ID ("zinjira") and a canonical
  *   display name ("Zinjira"). Aliases never bypass the check.
- * - Legacy "opencode" resolves to Zinjira for backward compatibility with
- *   existing MIZ callers. "opencode" is the runtime host, not a second agent.
- * - Codex and Claude are valid MIZ planner/reviewer roles, but they are not
- *   execution agents. Execution, delegation, fallback, resume, checkpoint,
- *   queue, plugin, and MCP execution are denied for them.
+ * - Missing identity always fails closed. The MCP server wiring supplies a
+ *   trusted host identity explicitly.
+ * - Legacy "opencode" aliases resolve to Zinjira only when explicit
+ *   configuration enables them (`allowLegacyOpencodeAlias: true`). By default
+ *   they are rejected.
+ * - Codex and Claude Code are valid MIZ Planner/Reviewer non-execution roles.
+ *   Execution, delegation, fallback, resume, checkpoint, queue, plugin, and MCP
+ *   execution are denied for them.
+ * - DeepSeek Harness is an external execution delegate, not an MIZ execution
+ *   agent and not a Planner/Reviewer role. Zinjira may invoke it through the
+ *   `miz.dsh.*` MCP tools. The `deepseek-harness` identity itself is denied
+ *   direct MIZ tool access, queue access, checkpoint access, and plugin access.
  * - The check fails closed when identity is missing, unknown, or cannot be
  *   verified.
  * - Decisions include project/task correlation IDs and are written to an
@@ -55,6 +62,8 @@ export interface AuthorizeAgentExecutionInput {
   readonly action: AgentExecutionAction;
   /** Optional caller-supplied correlation id (e.g. MCP request id). */
   readonly correlationId?: string;
+  /** Explicit opt-in for the legacy `opencode` host alias. Defaults to false. */
+  readonly allowLegacyOpencodeAlias?: boolean;
 }
 
 export interface AuthorizationDecision {
@@ -101,11 +110,31 @@ const ZINJIRA_ALIASES: Readonly<Record<string, true>> = Object.freeze({
   "miz-agent": true,
   "miz_agent": true,
   "miz plugin/agent": true,
-  // Backward-compatible host/runtime alias. OpenCode Desktop is the MIZ control
-  // center and its agent runtime executes as Zinjira inside MIZ.
+});
+
+/**
+ * Legacy host/runtime aliases. OpenCode Desktop is the MIZ control center, and
+ * its MIZ execution runtime resolves to Zinjira only when explicit
+ * configuration enables legacy compatibility.
+ */
+const EXTERNAL_DELEGATE_AGENT_IDS: ReadonlySet<string> = new Set([
+  "deepseek-harness",
+  "deepseek harness",
+  "deepseek_harness",
+  "deepseek-harness-bridge",
+  "dsh",
+  "dsh-cli",
+]);
+
+const LEGACY_OPENCODE_ALIASES: Readonly<Record<string, true>> = Object.freeze({
   opencode: true,
   "opencode-agent": true,
 });
+
+export interface AgentPolicyOptions {
+  /** Explicit opt-in for legacy `opencode` host aliases. Defaults to false. */
+  readonly allowLegacyOpencodeAlias?: boolean;
+}
 
 function normalizeAgentKey(agentId: string): string {
   return agentId.trim().toLowerCase().replace(/\s+/g, " ");
@@ -116,12 +145,17 @@ function normalizeAgentKey(agentId: string): string {
  * Returns null for missing, empty, non-string, or unrecognized identities.
  * Never guesses or falls back to Zinjira.
  */
-export function resolveCanonicalAgent(agentId: unknown): CanonicalAgent | null {
+export function resolveCanonicalAgent(agentId: unknown, options?: AgentPolicyOptions): CanonicalAgent | null {
   if (typeof agentId !== "string") return null;
   const raw = agentId.trim();
   if (raw.length === 0 || raw.length > 128) return null;
   const key = normalizeAgentKey(raw);
-  if (ZINJIRA_ALIASES[key] !== true) return null;
+  const isLegacyOpencodeAlias = LEGACY_OPENCODE_ALIASES[key] === true;
+  if (isLegacyOpencodeAlias) {
+    if (options?.allowLegacyOpencodeAlias !== true) return null;
+  } else if (ZINJIRA_ALIASES[key] !== true) {
+    return null;
+  }
   const legacyAlias = key !== "zinjira";
   return {
     id: ZINJIRA_AGENT_ID,
@@ -130,16 +164,45 @@ export function resolveCanonicalAgent(agentId: unknown): CanonicalAgent | null {
   };
 }
 
+export type NonExecutionRole = "planner" | "reviewer";
+export type NonExecutionRoleSummary = NonExecutionRole | "planner+reviewer" | "unknown";
+
+export interface NonExecutionAgentProfile {
+  readonly name: string;
+  readonly roles: readonly NonExecutionRole[];
+}
+
+const PLANNER_AND_REVIEWER: readonly NonExecutionRole[] = Object.freeze(["planner", "reviewer"] as const);
+
+const NON_EXECUTION_PROFILES: Readonly<Record<string, NonExecutionAgentProfile>> = Object.freeze({
+  codex: { name: "Codex", roles: PLANNER_AND_REVIEWER },
+  "codex-cli": { name: "Codex", roles: PLANNER_AND_REVIEWER },
+  "codex cli": { name: "Codex", roles: PLANNER_AND_REVIEWER },
+  claude: { name: "Claude Code", roles: PLANNER_AND_REVIEWER },
+  "claude-code": { name: "Claude Code", roles: PLANNER_AND_REVIEWER },
+  "claude code": { name: "Claude Code", roles: PLANNER_AND_REVIEWER },
+  "claude code cli": { name: "Claude Code", roles: PLANNER_AND_REVIEWER },
+});
+
+/** Resolve an agent identity to its non-execution Planner/Reviewer profile. */
+export function resolveNonExecutionProfile(agentId: unknown): NonExecutionAgentProfile | null {
+  if (typeof agentId !== "string") return null;
+  return NON_EXECUTION_PROFILES[normalizeAgentKey(agentId)] ?? null;
+}
+
+/** Return all non-execution roles for an agent. Empty when the agent is not a Planner/Reviewer role. */
+export function describeNonExecutionRoles(agentId: unknown): readonly NonExecutionRole[] {
+  return resolveNonExecutionProfile(agentId)?.roles ?? [];
+}
+
 /**
  * Resolve an agent identity to a non-execution MIZ role (planner/reviewer) for
  * diagnostics. These roles are never allowed to execute MIZ tasks.
  */
-export function describeNonExecutionRole(agentId: unknown): "planner" | "reviewer" | "unknown" {
-  if (typeof agentId !== "string") return "unknown";
-  const key = normalizeAgentKey(agentId);
-  if (key === "codex" || key === "codex-cli" || key === "codex cli") return "planner";
-  if (key === "claude" || key === "claude-code" || key === "claude code cli" || key === "claude code") return "reviewer";
-  return "unknown";
+export function describeNonExecutionRole(agentId: unknown): NonExecutionRoleSummary {
+  const roles = describeNonExecutionRoles(agentId);
+  if (roles.length === 0) return "unknown";
+  return roles.join("+") as NonExecutionRoleSummary;
 }
 
 /**
@@ -208,14 +271,37 @@ export function authorizeAgentExecution(
     return finalize(false, "AGENT_IDENTITY_MISSING", "MIZ execution requires an explicit Zinjira agent identity", null);
   }
 
-  const canonical = resolveCanonicalAgent(rawAgentId);
+  const canonical = resolveCanonicalAgent(rawAgentId, {
+    allowLegacyOpencodeAlias: input.allowLegacyOpencodeAlias === true,
+  });
   if (!canonical) {
-    const role = describeNonExecutionRole(rawAgentId);
-    if (role === "planner") {
-      return finalize(false, "AGENT_NOT_EXECUTOR_PLANNER", "Codex may only act as an optional MIZ planner and cannot execute, delegate, or take over MIZ tasks", null);
+    if (
+      input.allowLegacyOpencodeAlias !== true &&
+      LEGACY_OPENCODE_ALIASES[normalizeAgentKey(rawAgentId)] === true
+    ) {
+      return finalize(
+        false,
+        "AGENT_LEGACY_ALIAS_DISABLED",
+        `Legacy agent alias "${rawAgentId}" is disabled; configure explicit legacy alias support or use ${ZINJIRA_CANONICAL_NAME}`,
+        null,
+      );
     }
-    if (role === "reviewer") {
-      return finalize(false, "AGENT_NOT_EXECUTOR_REVIEWER", "Claude Code may only act as an optional MIZ reviewer and cannot execute, delegate, or take over MIZ tasks", null);
+    if (EXTERNAL_DELEGATE_AGENT_IDS.has(normalizeAgentKey(rawAgentId))) {
+      return finalize(
+        false,
+        "AGENT_NOT_AUTHORIZED",
+        "DeepSeek Harness is an external execution delegate invoked by Zinjira through miz.dsh.*; the deepseek-harness identity is not an authorized MIZ execution agent",
+        null,
+      );
+    }
+    const profile = resolveNonExecutionProfile(rawAgentId);
+    if (profile) {
+      return finalize(
+        false,
+        "AGENT_NOT_EXECUTOR_PLANNER_REVIEWER",
+        `${profile.name} may only act as an optional MIZ planner or reviewer and cannot execute, delegate, or take over MIZ tasks`,
+        null,
+      );
     }
     return finalize(false, "AGENT_NOT_AUTHORIZED", `Agent "${rawAgentId}" is not the authorized MIZ execution agent (${ZINJIRA_CANONICAL_NAME})`, null);
   }

@@ -135,6 +135,26 @@ describe("Claude adapter", () => {
     expect(String(args[4])).toMatch(/^[0-9a-f-]{36}$/i);
     expect(result.exitCode).toBe(0);
     expect(result.terminated).toBe(false);
+    expect(mockSpawn.mock.calls[0][2].env.MADE_IN_ZINJIRA_AGENT_ROLE).toBe("reviewer");
+    expect(mockSpawn.mock.calls[0][2].env.SPECWEFT_AGENT_ROLE).toBe("reviewer");
+  });
+
+  it("supports the Planner role for Claude Code", async () => {
+    const proc = makeFakeProc();
+    mockSpawn.mockReturnValue(proc);
+    const adapter = makeAdapter();
+    const promise = adapter.start({
+      session: makeSession("sess_plan", "task_plan"),
+      taskBrief: "Write a specification for feature X",
+      workingDirectory: "F:/Development/Tools/SpecWeft",
+      environment: [],
+      timeoutMs: 30000,
+      role: "planner",
+    });
+    proc.__triggerClose(0);
+    await promise;
+    expect(mockSpawn.mock.calls[0][2].env.MADE_IN_ZINJIRA_AGENT_ROLE).toBe("planner");
+    expect(mockSpawn.mock.calls[0][2].env.SPECWEFT_AGENT_ROLE).toBe("planner");
   });
 
   it("resumes the exact native Claude session ID", async () => {

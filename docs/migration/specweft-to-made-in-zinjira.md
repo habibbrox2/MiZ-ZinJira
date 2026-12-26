@@ -18,7 +18,7 @@ Migrate the legacy SpecWeft and Made in Zinjira project identities to the MIZ sh
 3. Governance and security configuration (completed).
 4. Package identity update to `miz` with backward-compatible bin aliases (completed).
 5. Full code identifier rename to `miz` (completed; see backward compatibility below).
-6. Repository rename to `miz` under `miz-bangladesh-labs` org (repo renamed to `habibbrox2/miz`; org transfer is an owner action).
+6. Repository rename to `MiZ-ZinJira` under the `habibbrox2` account (repo renamed from `habibbrox2/miz` to `habibbrox2/MiZ-ZinJira`; org transfer is an owner action).
 7. Update remote origin after org/repo rename.
 
 ## Backward compatibility
