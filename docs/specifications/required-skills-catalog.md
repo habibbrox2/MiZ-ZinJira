@@ -8,7 +8,7 @@ This catalog defines reusable specialist instructions required to build and veri
 ## Core engineering
 - [miz-architecture](../../skills/miz-architecture/SKILL.md) — architecture, module boundaries, trust boundaries and ADRs.
 - [miz-blueprint-engine](../../skills/miz-blueprint-engine/SKILL.md) — structured blueprint generation and validation.
-- [miz-task-orchestrator](../../skills/miz-task-orchestrator/SKILL.md) — task lifecycle, state machine, cancellation and recovery.
+- [miz-task-zinjira](../../skills/miz-task-zinjira/SKILL.md) — task lifecycle, state machine, cancellation and recovery.
 - [miz-agent-adapters](../../skills/miz-agent-adapters/SKILL.md) — OpenCode, optional Codex Planner and Claude Reviewer adapters.
 - [miz-workspace-manager](../../skills/miz-workspace-manager/SKILL.md) — task-scoped workspace and artifact lifecycle.
 - [miz-policy-engine](../../skills/miz-policy-engine/SKILL.md) — default-deny policy evaluation.

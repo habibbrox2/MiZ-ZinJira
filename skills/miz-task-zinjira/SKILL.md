@@ -1,9 +1,9 @@
 ---
-name: miz-task-orchestrator
+name: miz-task-zinjira
 description: "Manage task creation, classification, state transitions, scheduling, cancellation, recovery and result aggregation."
 ---
 
-# Task lifecycle orchestration
+# Task lifecycle Zinjira
 
 ## Purpose
 Manage task creation, classification, state transitions, scheduling, cancellation, recovery and result aggregation.

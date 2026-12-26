@@ -24,7 +24,7 @@ No inherited uncommitted changes existed at audit time. `src/deepseek-harness-br
 
 | Area | Files | Observed behavior |
 |---|---|---|
-| Task orchestration | `src/core/orchestrator.ts`, `task-manager.ts`, `state-machine.ts`, `persistence.ts`, `task-orchestration-store.ts`, `recovery.ts` | Persistent SQL + file-backed FIFO queue, leases, fencing tokens, checkpoints, resume acknowledgement, cross-process locking |
+| Task orchestration | `src/core/zinjira.ts`, `task-manager.ts`, `state-machine.ts`, `persistence.ts`, `task-orchestration-store.ts`, `recovery.ts` | Persistent SQL + file-backed FIFO queue, leases, fencing tokens, checkpoints, resume acknowledgement, cross-process locking |
 | State machine | `src/core/state-machine.ts` | 13 states; `VERIFYING -> REVIEW_PENDING -> COMPLETED`; tests pin exact state count |
 | Verification | `src/verification/verification-engine.ts` | Spawns check commands with argument arrays; non-zero exit = failed; sanitized evidence |
 | Model adapters | `src/model-adapters/level1.ts`, `level2.ts`, `level3.ts` | Level 2 JSON mode and Level 3 `<MIZ_ACTION>` text protocol |

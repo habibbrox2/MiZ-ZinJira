@@ -97,7 +97,7 @@ describe("Zinjira exclusive-agent policy", () => {
   });
 
   it("rejects unknown agents and alias spoofing", () => {
-    for (const agentId of ["z1njira", "zinjira-admin", "zinjira2", "admin", "orchestrator", "child-agent", "Zinjira / codex"]) {
+    for (const agentId of ["z1njira", "zinjira-admin", "zinjira2", "admin", "zinjira-agent", "child-agent", "Zinjira / codex"]) {
       const decision = authorizeAgentExecution({ ...base, agentId, action: "execute" });
       expect(decision.allowed).toBe(false);
       expect(decision.ruleId).toBe("AGENT_NOT_AUTHORIZED");

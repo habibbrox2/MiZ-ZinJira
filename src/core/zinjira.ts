@@ -15,7 +15,7 @@ import {
   defaultPersistenceDbPath,
 } from "./task-orchestration-store.js";
 
-export interface OrchestratorDependencies {
+export interface ZinjiraDependencies {
   persistence: SqlPersistence;
   events: EventHandler;
   taskManager: TaskManager;
@@ -23,14 +23,14 @@ export interface OrchestratorDependencies {
   orchestrationStore?: TaskOrchestrationStore;
 }
 
-export class Orchestrator {
+export class Zinjira {
   readonly persistence: SqlPersistence;
   readonly events: EventHandler;
   readonly taskManager: TaskManager;
   readonly recovery: TaskRecovery;
   readonly orchestrationStore?: TaskOrchestrationStore;
 
-  constructor(deps: OrchestratorDependencies) {
+  constructor(deps: ZinjiraDependencies) {
     this.persistence = deps.persistence;
     this.events = deps.events;
     this.taskManager = deps.taskManager;
@@ -38,7 +38,7 @@ export class Orchestrator {
     this.orchestrationStore = deps.orchestrationStore;
   }
 
-  static async create(): Promise<Orchestrator> {
+  static async create(): Promise<Zinjira> {
     const statePath = defaultOrchestrationStatePath();
     const persistence = new SqlPersistence({
       dbPath: defaultPersistenceDbPath(statePath),
@@ -61,7 +61,7 @@ export class Orchestrator {
       staleThreshold: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     });
 
-    return new Orchestrator({
+    return new Zinjira({
       persistence,
       events,
       taskManager,
