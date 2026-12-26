@@ -186,3 +186,5 @@ Per the implementation roadmap, subsequent phases will cover:
 - **Git read-only in MIZ workflow**: Status and diff only; commit/push/merge/remote require separate approval when routed through MIZ
 - **Backward compatibility**: All existing functionality, architecture, APIs, configurations preserved
 - **Zinjira branding**: "MIZ Plugin/Agent" also accepts "Zinjira"; backward compatibility fully preserved
+---
+*Historical record (Phase 1). Current status: see `CHANGELOG.md` and `docs/audits/PHASE2-ACCEPTANCE-AUDIT.md` (updated 2026-12-26).*

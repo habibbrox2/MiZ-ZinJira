@@ -75,3 +75,16 @@ State assumptions explicitly. Cite file paths, symbols, and line ranges where av
 
 ## Reporting
 Report task classification, agents invoked and why, files changed, commands/tests run, results, security findings, unresolved risks, and the next approval gate.
+
+## Zinjira exclusive execution (2026-12-26)
+- `MIZ_AGENT_POLICY = ZINJIRA_ONLY`. Zinjira (`src/agents/zinjira/agent-policy.ts`) is the only authorized MIZ execution agent.
+- Codex remains an optional Planner and Claude Code remains an optional Reviewer. Neither may execute, delegate, fall back, resume, or take over MIZ tasks.
+- Every MCP tool call passes through `authorizeAgentExecution`. Unknown or missing identity fails closed; legacy `opencode` resolves to Zinjira.
+- Host-native execution is still not an OS security boundary.
+
+## Localization quality
+- Validate user-facing text and translation resources with the Localization Quality Engine (`src/localization/`, skill `skills/miz-localization-quality`).
+- A localization-required task cannot complete while its report is missing, stale, invalid, or failed.
+- Reports are SHA-256 bound to source content. Exceptions need explicit approval and justification.
+- Semantic AI review is optional and never blocks completion on low confidence.
+- See `docs/architecture/LOCALIZATION-QUALITY-ENGINE.md` and `docs/architecture/ZINJIRA-EXCLUSIVE-AGENT.md`.

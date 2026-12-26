@@ -414,3 +414,5 @@ F:\Development\Tools\MIZ\
 
 ---
 *This roadmap covers the remaining Phases 3-4 of the MIZ-UAB Architecture Audit, building on verified Phase 1-2 foundations. Phase 1-2 acceptance has not been fully signed off; see current evidence-based status in DELIVERABLES-SUMMARY.md. Phases 3-4 plan is ready for stakeholder review and execution planning.*
+---
+*Current status note (2026-12-26): Zinjira exclusive-agent policy and the Localization Quality Engine are implemented; see `CHANGELOG.md`. Phase 3-4 roadmap items remain future work.*
