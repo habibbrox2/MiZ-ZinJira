@@ -17,6 +17,12 @@ import { TaskOrchestrationStore, type CheckpointInput, type QueueStatus } from "
 import type { DeepSeekHarnessBridge, DshTaskDelegation } from "../deepseek-harness-bridge.js";
 import { ALL_STATES } from "../core/state-machine.js";
 import type { TaskImport } from "../core/persistence.js";
+import { authorizeAgentExecution } from "../agents/zinjira/agent-policy.js";
+import { LocalizationAnalyzer } from "../localization/analyzer.js";
+import { LocalizationGateService, isLocalizationRequired } from "../localization/quality-gate.js";
+import { sanitizeExceptions } from "../localization/config.js";
+import { isSafeRelativePath } from "../localization/adapters.js";
+import type { LocalizationConfig, LocalizationException, SourceFileInput } from "../localization/types.js";
 
 /** Canonical MCP tool prefix for MIZ. */
 export const TOOL_PREFIX = "miz.";
@@ -56,6 +62,8 @@ export class OpencodeIntegration {
   private approvalManager: ApprovalManager;
   private orchestrationStore?: TaskOrchestrationStore;
   private dshBridge?: DeepSeekHarnessBridge;
+  private localizationAnalyzer = new LocalizationAnalyzer();
+  private localizationGate = new LocalizationGateService();
 
   constructor(deps: IntegrationDeps) {
     this.taskManager = deps.taskManager;
@@ -350,6 +358,68 @@ export class OpencodeIntegration {
         description: "Run the read-only Windows isolation capability probe.",
         inputSchema: { type: "object" as const, properties: {} },
       },
+      // ---- Localization Quality Engine (Zinjira-authorized, content-only inputs) ----
+      {
+        name: "miz.localization.analyze",
+        description: "Analyze provided localization files (inline content only) and store a content-hashed quality report for the task.",
+        inputSchema: {
+          type: "object" as const,
+          properties: {
+            projectId: { type: "string" }, taskId: { type: "string" },
+            executionId: { type: "string" }, sourceRevision: { type: "string" },
+            agentId: { type: "string" },
+            sourceLocale: { type: "string" },
+            requiredLocales: { type: "array", items: { type: "string" } },
+            allowMixedLanguage: { type: "boolean" },
+            changedFiles: { type: "array", items: { type: "string" } },
+            files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, locale: { type: "string" } }, required: ["path", "content"] } },
+            exceptions: { type: "array", items: { type: "object", properties: { ruleId: { type: "string" }, filePath: { type: "string" }, key: { type: "string" }, locale: { type: "string" }, justification: { type: "string" }, approved: { type: "boolean" }, approvedBy: { type: "string" } }, required: ["ruleId", "justification", "approved"] } },
+          },
+          required: ["projectId", "taskId", "files"],
+        },
+      },
+      {
+        name: "miz.localization.validate",
+        description: "Run deterministic localization validation on provided files and return the quality-gate decision.",
+        inputSchema: {
+          type: "object" as const,
+          properties: {
+            projectId: { type: "string" }, taskId: { type: "string" }, agentId: { type: "string" },
+            sourceLocale: { type: "string" },
+            files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, locale: { type: "string" } }, required: ["path", "content"] } },
+          },
+          required: ["projectId", "taskId", "files"],
+        },
+      },
+      {
+        name: "miz.localization.report",
+        description: "Return the stored localization quality report for a task.",
+        inputSchema: { type: "object" as const, properties: { taskId: { type: "string" }, agentId: { type: "string" } }, required: ["taskId"] },
+      },
+      {
+        name: "miz.localization.quality_gate",
+        description: "Evaluate the localization completion gate for a task, including staleness against current files.",
+        inputSchema: {
+          type: "object" as const,
+          properties: {
+            taskId: { type: "string" }, agentId: { type: "string" },
+            requireLocalization: { type: "boolean" },
+            files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, locale: { type: "string" } }, required: ["path", "content"] } },
+          },
+          required: ["taskId"],
+        },
+      },
+      {
+        name: "miz.localization.exceptions",
+        description: "Inspect which localization exceptions are approved. Unapproved or unjustified entries are ignored and can never relax the gate.",
+        inputSchema: {
+          type: "object" as const,
+          properties: {
+            agentId: { type: "string" },
+            exceptions: { type: "array", items: { type: "object", properties: { ruleId: { type: "string" }, filePath: { type: "string" }, key: { type: "string" }, locale: { type: "string" }, justification: { type: "string" }, scope: { type: "string" }, approved: { type: "boolean" }, approvedBy: { type: "string" } }, required: ["ruleId", "justification", "approved"] } },
+          },
+        },
+      },
       // ---- Git (read-only, no approval required) ----
       {
         name: "miz.git.status",
@@ -465,6 +535,22 @@ export class OpencodeIntegration {
   async callTool(name: string, args: unknown): Promise<McpToolResult> {
     const toolName = canonicalToolName(name);
     try {
+      // Every MCP tool call passes through the Zinjira exclusive-agent guard.
+      // A missing agentId defaults to the backward-compatible OpenCode host
+      // alias, which resolves to Zinjira. Any explicit non-Zinjira agent fails closed.
+      const rawArgs = args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
+      const requestedAgent = typeof rawArgs.agentId === "string" ? rawArgs.agentId : "opencode";
+      const projectIdForAuth = typeof rawArgs.projectId === "string" ? rawArgs.projectId : "unknown";
+      const taskIdForAuth = typeof rawArgs.taskId === "string" ? rawArgs.taskId : "unknown";
+      const authorization = authorizeAgentExecution({
+        projectId: projectIdForAuth,
+        taskId: taskIdForAuth,
+        agentId: requestedAgent,
+        action: "mcp",
+      });
+      if (!authorization.allowed) {
+        return { ok: false, error: `Agent authorization denied (${authorization.ruleId}): ${authorization.reason}` };
+      }
       switch (toolName) {
         case "miz.create_task": {
           const { projectId, title, description, classification, priority } = args as {
@@ -513,6 +599,12 @@ export class OpencodeIntegration {
             ownerSessionId?: string;
             lockToken?: string;
           };
+          if (nextStatus === "COMPLETED") {
+            const gate = this.localizationGate.checkCompletion({ taskId });
+            if (!gate.allowed) {
+              return { ok: false, error: `Localization quality gate blocked completion (${gate.status}): ${gate.reason}` };
+            }
+          }
           const execution = ownerSessionId && lockToken ? { ownerSessionId, lockToken } : undefined;
           const result = await this.taskManager.transitionTask(taskId, nextStatus, execution);
           return result.ok ? { ok: true, data: result.task } : { ok: false, error: result.reason };
@@ -564,12 +656,20 @@ export class OpencodeIntegration {
         case "miz.queue.release": {
           if (!this.orchestrationStore) return { ok: false, error: "Persistent orchestration store is not configured" };
           const input = args as { projectId: string; taskId: string; ownerSessionId: string; lockToken: string; outcome: "completed" | "paused" | "queued" };
-          if (input.outcome === "completed" && this.taskManager.getTask(input.taskId)) {
-            const result = await this.taskManager.transitionTask(input.taskId, "COMPLETED", {
-              ownerSessionId: input.ownerSessionId,
-              lockToken: input.lockToken,
-            });
-            return result.ok ? { ok: true, data: result.task } : { ok: false, error: result.reason };
+          if (input.outcome === "completed") {
+            // Localization completion gate: a task that requires localization
+            // validation cannot complete with a missing, stale, invalid, or failed report.
+            const gate = this.localizationGate.checkCompletion({ taskId: input.taskId });
+            if (!gate.allowed) {
+              return { ok: false, error: `Localization quality gate blocked completion (${gate.status}): ${gate.reason}` };
+            }
+            if (this.taskManager.getTask(input.taskId)) {
+              const result = await this.taskManager.transitionTask(input.taskId, "COMPLETED", {
+                ownerSessionId: input.ownerSessionId,
+                lockToken: input.lockToken,
+              });
+              return result.ok ? { ok: true, data: result.task } : { ok: false, error: result.reason };
+            }
           }
           return { ok: true, data: await this.orchestrationStore.release(input) };
         }
@@ -697,6 +797,93 @@ export class OpencodeIntegration {
         case "miz.probe_isolation": {
           const result = probeIsolation();
           return { ok: true, data: result };
+        }
+        // ---- Localization Quality Engine ----
+        case "miz.localization.analyze":
+        case "miz.localization.validate": {
+          const input = args as {
+            projectId: string; taskId: string; executionId?: string; sourceRevision?: string;
+            agentId?: string; sourceLocale?: string; requiredLocales?: string[];
+            allowMixedLanguage?: boolean; changedFiles?: string[];
+            files: Array<{ path: string; content: string; locale?: string }>;
+            exceptions?: LocalizationException[];
+          };
+          if (!Array.isArray(input.files)) return { ok: false, error: "files must be an array of { path, content }" };
+          if (input.files.length > 500) return { ok: false, error: "Too many files for a single localization analysis (max 500)" };
+          const files: SourceFileInput[] = [];
+          for (const f of input.files) {
+            if (!f || typeof f.path !== "string" || typeof f.content !== "string") {
+              return { ok: false, error: "Each file must have string path and content" };
+            }
+            if (!isSafeRelativePath(f.path)) {
+              return { ok: false, error: `Unsafe file path rejected: ${f.path}` };
+            }
+            if (f.locale !== undefined && typeof f.locale !== "string") {
+              return { ok: false, error: `Invalid locale for ${f.path}` };
+            }
+            files.push({ path: f.path, content: f.content, ...(f.locale ? { locale: f.locale } : {}) });
+          }
+          if (input.changedFiles && (!Array.isArray(input.changedFiles) || input.changedFiles.some((p) => typeof p !== "string" || !isSafeRelativePath(p)))) {
+            return { ok: false, error: "changedFiles must contain safe relative paths" };
+          }
+          const config: Partial<LocalizationConfig> = {
+            ...(input.sourceLocale ? { sourceLocale: input.sourceLocale } : {}),
+            ...(Array.isArray(input.requiredLocales) ? { requiredLocales: input.requiredLocales.filter((l): l is string => typeof l === "string") } : {}),
+            ...(typeof input.allowMixedLanguage === "boolean" ? { allowMixedLanguage: input.allowMixedLanguage } : {}),
+            exceptions: sanitizeExceptions(input.exceptions),
+          };
+          const report = this.localizationAnalyzer.analyze({
+            projectId: input.projectId,
+            taskId: input.taskId,
+            ...(input.executionId ? { executionId: input.executionId } : {}),
+            ...(input.sourceRevision ? { sourceRevision: input.sourceRevision } : {}),
+            agentId: "zinjira",
+            files,
+            ...(input.changedFiles ? { changedFiles: input.changedFiles } : {}),
+            config,
+          });
+          this.localizationGate.recordReport(report, files);
+          if (isLocalizationRequired(files.map((f) => f.path))) {
+            this.localizationGate.requireLocalization(input.taskId);
+          }
+          if (toolName === "miz.localization.validate") {
+            return { ok: true, data: { valid: report.qualityGateStatus === "PASS", qualityGateStatus: report.qualityGateStatus, errors: report.errors, warnings: report.warnings, suggestions: report.suggestions, contentHash: report.contentHash } };
+          }
+          return { ok: true, data: report };
+        }
+        case "miz.localization.report": {
+          const { taskId } = args as { taskId: string };
+          const report = this.localizationGate.getReport(taskId);
+          if (!report) return { ok: false, error: `No localization report found for task ${taskId}` };
+          return { ok: true, data: report };
+        }
+        case "miz.localization.quality_gate": {
+          const input = args as {
+            taskId: string; requireLocalization?: boolean;
+            files?: Array<{ path: string; content: string; locale?: string }>;
+          };
+          let files: SourceFileInput[] | undefined;
+          if (input.files !== undefined) {
+            if (!Array.isArray(input.files)) return { ok: false, error: "files must be an array" };
+            files = [];
+            for (const f of input.files) {
+              if (!f || typeof f.path !== "string" || typeof f.content !== "string" || !isSafeRelativePath(f.path)) {
+                return { ok: false, error: "Each file must have a safe relative path and string content" };
+              }
+              files.push({ path: f.path, content: f.content, ...(f.locale ? { locale: f.locale } : {}) });
+            }
+          }
+          const result = this.localizationGate.checkCompletion({
+            taskId: input.taskId,
+            ...(files ? { files } : {}),
+            ...(typeof input.requireLocalization === "boolean" ? { requireLocalization: input.requireLocalization } : {}),
+          });
+          return { ok: true, data: result };
+        }
+        case "miz.localization.exceptions": {
+          const { exceptions } = args as { exceptions?: LocalizationException[] };
+          const approved = sanitizeExceptions(exceptions);
+          return { ok: true, data: { approved, ignoredCount: Array.isArray(exceptions) ? exceptions.length - approved.length : 0 } };
         }
         // ---- Git read-only ----
         case "miz.git.status": {

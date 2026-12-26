@@ -661,3 +661,5 @@ F:\Development\Tools\MIZ\
 
 ---
 *This document consolidates all Phase 1 and Phase 2 implementation work for the MIZ-UAB Architecture Audit. Phase 2 is partially verified; see the dated status correction and PHASE2-ROADMAP.md.*
+---
+*Historical plan. Current status addendum: see `CHANGELOG.md` and `docs/audits/PHASE2-ACCEPTANCE-AUDIT.md` (updated 2026-12-26).*

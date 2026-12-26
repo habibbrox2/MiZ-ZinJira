@@ -197,3 +197,11 @@ Phase 2 extends the MIZ-UAB Phase 1 foundations with core infrastructure improve
 
 ---
 *Phase 2 roadmap for MIZ-UAB Architecture Audit. Status reflects repository evidence as of 2026-12-26; Phase 2 is not formally signed off complete.*
+
+## Implementation addendum — 2026-12-26
+
+- Added Zinjira exclusive-agent authorization (`src/agents/zinjira/agent-policy.ts`) enforced on every MCP tool call.
+- Added the Localization Quality Engine (`src/localization/`) and five localization MCP tools.
+- Added a localization completion gate on `COMPLETED` transitions and completed queue releases.
+- New verification: full suite 32 files / 291 tests passed; `tsc --noEmit` passed.
+- Remaining Partial criteria and gaps are tracked in `docs/audits/PHASE2-ACCEPTANCE-AUDIT.md` and `docs/audits/PHASE2-ACCEPTANCE-MATRIX.md`. Phase 2 formal sign-off remains gated on criterion 4 (UAP provider-wide deployment) and criterion 7 (broker end-to-end test).

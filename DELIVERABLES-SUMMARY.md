@@ -124,3 +124,11 @@ F:\Development\Tools\MIZ\
 
 ---
 *Phase 1 foundation is present. Phase 2 remains partially verified; the current repository-wide suite has 243 passing tests and the TypeScript check passes. Phase 3 entry remains gated on explicit Phase 2 acceptance.*
+
+## Addendum — 2026-12-26 (Zinjira + Localization)
+
+- Added `MIZ_AGENT_POLICY = ZINJIRA_ONLY` enforcement in `src/agents/zinjira/agent-policy.ts` and at the MCP boundary.
+- Added the Localization Quality Engine in `src/localization/` with deterministic validation, JSON/JS/HTML/CSS/PHP/YAML/Markdown extraction, SHA-256 reports, stale-report detection, and a completion gate.
+- Added MCP localization tools and 48 new tests. Full suite now: **32 test files / 291 tests passed**; `tsc --noEmit` passed.
+- Detailed Phase 2 status and remaining gaps: `docs/audits/PHASE2-ACCEPTANCE-AUDIT.md`, `docs/audits/PHASE2-ACCEPTANCE-MATRIX.md`, `docs/plans/PHASE2-COMPLETION-PLAN.md`.
+- Phase 2 is still not formally signed off (criteria 4 and 7 remain Partial).
