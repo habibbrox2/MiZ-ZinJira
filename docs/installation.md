@@ -22,6 +22,16 @@ This guide covers installing and starting MIZ on a Windows x64 workstation.
 | pnpm | 9.12.0 (via corepack) |
 | TypeScript | 5.9.3 |
 
+## One-command setup
+
+Run this from the MIZ project root:
+
+```powershell
+pnpm run setup
+```
+
+The script installs dependencies, builds MIZ, adds the `miz` MCP server to your OpenCode config, and sets the default OpenCode agent to `build`.
+
 ## Installation steps
 
 ### 1. Clone or copy the repository

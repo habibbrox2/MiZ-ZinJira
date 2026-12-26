@@ -13,7 +13,8 @@
     "scripts": {
         "build": "tsc",
         "dev": "tsx src/core/zinjira.ts",
-        "test": "vitest run",
+        "setup": "node scripts/setup.mjs",
+    "test": "vitest run",
         "test:watch": "vitest",
         "test:coverage": "vitest run --coverage",
         "lint": "tsc --noEmit"
