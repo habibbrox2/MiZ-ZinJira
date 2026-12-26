@@ -43,7 +43,7 @@ Dev dependencies:
 
 ```powershell
 pnpm run build     # tsc build to dist/
-pnpm run dev       # Run orchestrator via tsx
+pnpm run dev       # Run Zinjira via tsx
 pnpm run test      # vitest run
 pnpm run lint      # tsc --noEmit (type check)
 ```
@@ -54,10 +54,32 @@ pnpm run lint      # tsc --noEmit (type check)
 |---|---|---|
 | `MADE_IN_ZINJIRA_OPENCODE_PATH` | Path to the OpenCode executable | `opencode` (resolved via PATH) |
 | `MADE_IN_ZINJIRA_CODEX_PATH` | Path to the Codex CLI executable | `codex` (resolved via PATH) |
+| `MADE_IN_ZINJIRA_CODEX_MODEL` | Codex model passed with `-m` (for example `deepseek-chat` or `deepseek-reasoner`) | unset (Codex default) |
+| `MADE_IN_ZINJIRA_CODEX_MODEL_PROVIDER` | Codex provider id used in `model_provider` and `model_providers.<id>` config overrides | unset (Codex default) |
+| `MADE_IN_ZINJIRA_CODEX_BASE_URL` | OpenAI-compatible base URL for the configured Codex provider | unset |
+| `MADE_IN_ZINJIRA_CODEX_API_KEY_ENV` | Environment variable name that stores the provider API key | `DEEPSEEK_API_KEY` for the `deepseek` provider, otherwise `OPENAI_API_KEY` |
+| `MADE_IN_ZINJIRA_CODEX_API_KEY` | API key value injected into the configured environment variable | unset (inherited from the process environment) |
+| `MADE_IN_ZINJIRA_CODEX_WIRE_API` | Codex wire API value (`chat` or `responses`) | `chat` for `deepseek`, otherwise unset |
+| `MADE_IN_ZINJIRA_CODEX_PROFILE` | Codex profile selected with `-p` | unset |
+| `MADE_IN_ZINJIRA_CODEX_CONFIG_OVERRIDES` | JSON object of additional Codex `-c key=value` overrides | unset |
 | `MADE_IN_ZINJIRA_CLAUDE_PATH` | Path to the Claude Code CLI executable | `claude` (resolved via PATH) |
+| `MIZ_MCP_HOST_AGENT_ID` | Trusted host identity passed by the MCP server wiring. Used only when a tool call omits `agentId`. | `zinjira` |
+| `MIZ_ALLOW_LEGACY_OPENCODE_ALIAS` | Set to `true` to allow the legacy `opencode`/`opencode-agent` aliases at the MCP and plugin boundaries. | unset (disabled) |
+| `MIZ_PLUGIN_AGENT_ID` | Fallback identity used by the OpenCode plugin when an event does not carry an agent label. Must resolve to Zinjira. | unset (fail closed) |
 
-Legacy variables `SPECWEFT_OPENCODE_PATH`, `SPECWEFT_CODEX_PATH`, and `SPECWEFT_CLAUDE_PATH` are still accepted when the new variable is unset.
-Agent child processes receive both `MADE_IN_ZINJIRA_TASK_ID` / `MADE_IN_ZINJIRA_AGENT_SESSION_ID` (plus `MADE_IN_ZINJIRA_AGENT_ROLE` for Codex and Claude) and the legacy `SPECWEFT_*` names.
+Legacy variables `SPECWEFT_OPENCODE_PATH`, `SPECWEFT_CODEX_PATH`, and `SPECWEFT_CLAUDE_PATH` are still accepted when the new variable is unset. The `SPECWEFT_CODEX_*` aliases are also accepted for the Codex model, provider, base URL, API key, wire API, profile, and override settings.
+
+Codex DeepSeek example:
+
+```powershell
+$env:MADE_IN_ZINJIRA_CODEX_MODEL = "deepseek-chat"
+$env:MADE_IN_ZINJIRA_CODEX_MODEL_PROVIDER = "deepseek"
+$env:MADE_IN_ZINJIRA_CODEX_BASE_URL = "https://api.deepseek.com/v1"
+$env:DEEPSEEK_API_KEY = "sk-..."
+```
+
+The adapter passes these values to Codex through `-m` and `-c model_provider=...` / `model_providers.deepseek.*` overrides. MIZ does not hardcode provider credentials.
+Agent child processes receive both `MADE_IN_ZINJIRA_TASK_ID` / `MADE_IN_ZINJIRA_AGENT_SESSION_ID` (plus `MADE_IN_ZINJIRA_AGENT_ROLE` for Codex and Claude, set to `planner` or `reviewer` from the optional `role` input) and the legacy `SPECWEFT_*` names. Codex defaults to `planner`; Claude defaults to `reviewer`.
 
 ## Policy engine defaults
 

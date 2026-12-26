@@ -5,7 +5,7 @@ Minimize quota consumption while retaining adequate engineering quality. This po
 
 ## Default agent allocation
 
-| Task class | OpenCode implementer | Codex planner | Claude reviewer |
+| Task class | Zinjira/OpenCode implementer | Planner (Codex, Claude, DeepSeek Harness) | Reviewer (Codex, Claude, DeepSeek Harness) |
 |---|---:|---:|---:|
 | Small / routine | Required | Never | Never |
 | Medium | Required | Optional, max 1 call | Optional, diff-only |

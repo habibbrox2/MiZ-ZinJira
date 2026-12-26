@@ -16,7 +16,7 @@ This guide walks through using MIZ to manage a development task end to end.
 5. **Create a workspace** — an organized scratch area for task files and evidence (not an OS-enforced isolation boundary).
 6. **Implement** — OpenCode implements the approved scope.
 7. **Verify** — run tests and static checks; capture evidence.
-8. **Review (optional)** — Claude Reviewer on the diff, for medium+ tasks.
+8. **Review (optional)** — Codex or Claude Code Reviewer on the diff, for medium+ tasks. DeepSeek Harness may be invoked by Zinjira as an external execution delegate through `miz.dsh.*`.
 9. **Approve protected operations** — file writes, terminal commands, and Git writes routed through MIZ require approval; native agent tools may bypass these workflows.
 10. **Complete** — produce a final report.
 
@@ -76,13 +76,14 @@ Optionally filter by `status` and/or `projectId`.
 
 ## Agent adapters
 
-MIZ includes adapters for three agents. Use the appropriate one for your task:
+MIZ includes adapters for Zinjira/OpenCode plus optional external roles:
 
-| Adapter | Role | CLI | Limit |
+| Adapter | Role | CLI / bridge | Limit |
 |---|---|---|---|
-| OpenCode | Primary implementer | `opencode` | Required for all tasks |
-| Codex | Optional one-shot Planner | `codex` | Max 1 call per task, spec only |
-| Claude Code | Optional Reviewer | `claude` | Diff-only, optional |
+| Zinjira / OpenCode | Primary implementer | `opencode` | Required for all tasks |
+| Codex | Optional Planner or Reviewer | `codex` | Spec-only Planner max 1 call; diff-only Review |
+| Claude Code | Optional Reviewer or Planner | `claude` | Diff-only Review; spec-only Planner max 1 call |
+| DeepSeek Harness | External execution delegate | `miz.dsh.*` bridge | Invoked by Zinjira only; `deepseek-harness` identity cannot call MIZ tools directly |
 
 The adapter contract uses argument arrays only (never shell concatenation), captures exit code / bounded stdout/stderr / duration, and enforces timeout + cancellation.
 

@@ -6,8 +6,10 @@ MIZ is a local-first, free-first AI development orchestration system. It creates
 ## Canonical operating model
 - OpenCode Desktop is the sole user-facing development control center.
 - OpenCode is the primary implementation agent.
-- Codex CLI is an optional Planner/Architect. For each task, it may run at most once and must produce a specification only. It must not implement code or modify project files.
-- Claude Code CLI is an optional independent Reviewer. Review is optional; when used, inspect only the task Git diff and directly relevant evidence, never the whole repository.
+- Codex CLI is an optional Planner or Reviewer. As Planner it runs at most once per task and produces a specification only. As Reviewer it inspects only the task Git diff and directly relevant evidence. It must not implement code or modify project files.
+- Codex may use DeepSeek or another OpenAI-compatible provider only through explicit model and provider configuration (`MADE_IN_ZINJIRA_CODEX_MODEL`, `MADE_IN_ZINJIRA_CODEX_MODEL_PROVIDER`, `MADE_IN_ZINJIRA_CODEX_BASE_URL`, and related variables, or constructor options). MIZ does not hardcode provider credentials.
+- Claude Code CLI is an optional Reviewer or Planner. As Reviewer it inspects only the task Git diff and directly relevant evidence. As Planner it runs at most once per task and produces a specification only. It must not implement code or modify project files.
+- DeepSeek Harness is an external execution delegate, not an MIZ execution agent identity and not a Planner/Reviewer role. Zinjira may invoke it through the `miz.dsh.*` MCP tools. The `deepseek-harness` identity itself is denied direct MIZ tool access, queue access, checkpoint access, and plugin access.
 - Do not run Codex and Claude Code together by default. Select only the role needed.
 - Do not launch separate Codex Desktop or Claude Desktop interfaces as part of the normal workflow.
 - External CLI agents are optional adapters, not required runtime dependencies.
@@ -78,8 +80,11 @@ Report task classification, agents invoked and why, files changed, commands/test
 
 ## Zinjira exclusive execution (2026-12-26)
 - `MIZ_AGENT_POLICY = ZINJIRA_ONLY`. Zinjira (`src/agents/zinjira/agent-policy.ts`) is the only authorized MIZ execution agent.
-- Codex remains an optional Planner and Claude Code remains an optional Reviewer. Neither may execute, delegate, fall back, resume, or take over MIZ tasks.
-- Every MCP tool call passes through `authorizeAgentExecution`. Unknown or missing identity fails closed; legacy `opencode` resolves to Zinjira.
+- Codex and Claude Code are optional Planner/Reviewer roles. None may execute, delegate, fall back, resume, or take over MIZ tasks through the agent policy.
+- DeepSeek Harness is an external execution delegate invoked by Zinjira through `miz.dsh.*`; the `deepseek-harness` identity is denied direct MIZ execution and is not a Planner/Reviewer role.
+- Every MCP tool call passes through `authorizeAgentExecution`. Unknown or missing identity fails closed. The MCP server wiring passes a trusted host identity explicitly; a missing `agentId` uses only that identity. Legacy `opencode` resolves to Zinjira only when explicit configuration enables it.
+- The OpenCode plugin checks the same policy in its context and write-permission hooks. Missing or non-Zinjira identities fail closed. Set `MIZ_PLUGIN_AGENT_ID` if the host event does not carry the Zinjira agent label.
+- `TaskManager` supports a fail-closed completion guard. The MCP server injects the shared localization guard, so direct `COMPLETED` transitions obey the same gate as MCP calls.
 - Host-native execution is still not an OS security boundary.
 
 ## Localization quality

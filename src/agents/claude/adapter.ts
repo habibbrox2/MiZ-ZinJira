@@ -2,9 +2,10 @@
  * MIZ Claude Code CLI agent adapter.
  *
  * Adapts the Anthropic Claude Code CLI (`claude`) to the AgentAdapter contract.
- * Claude is an optional diff-only Reviewer: receives only the task Git diff
- * and directly relevant context, reports findings — no file edits, no
- * implementation commands, no Git state changes.
+ * Claude is an optional Reviewer or Planner (non-execution role). As Reviewer it
+ * receives only the task Git diff and directly relevant context; as Planner it
+ * produces a specification only. It must not edit files, run implementation
+ * commands, or change Git state.
  *
  * Uses argument arrays (never shell concatenation), captures exit code /
  * bounded stdout/stderr / duration, and enforces timeout + cancellation.
@@ -114,6 +115,7 @@ export class ClaudeAdapter implements AgentAdapter {
       ? ["--print", "--output-format", "json", "--resume", resumeId, input.taskBrief]
       : ["--print", "--output-format", "json", "--session-id", nativeSessionId, input.taskBrief];
 
+    const role = input.role ?? "reviewer";
     const proc = spawn(this.executablePath, args, {
       cwd: input.workingDirectory,
       env: {
@@ -121,12 +123,12 @@ export class ClaudeAdapter implements AgentAdapter {
         ...Object.fromEntries(input.environment ?? []),
         MADE_IN_ZINJIRA_TASK_ID: input.session.taskId,
         MADE_IN_ZINJIRA_AGENT_SESSION_ID: input.session.id,
-        // Signal reviewer-only mode: diff review, no edits.
-        MADE_IN_ZINJIRA_AGENT_ROLE: "reviewer",
+        // Signal the selected non-execution role: diff review or specification.
+        MADE_IN_ZINJIRA_AGENT_ROLE: role,
         // Legacy aliases kept for existing hooks and integrations.
         SPECWEFT_TASK_ID: input.session.taskId,
         SPECWEFT_AGENT_SESSION_ID: input.session.id,
-        SPECWEFT_AGENT_ROLE: "reviewer",
+        SPECWEFT_AGENT_ROLE: role,
       },
       stdio: ["pipe", "pipe", "pipe"],
     });

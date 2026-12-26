@@ -70,7 +70,7 @@ pnpm run build
 
 This compiles `src/` to `dist/` via `tsc`.
 
-### 5. Start the orchestrator
+### 5. Start Zinjira
 
 ```powershell
 pnpm run dev

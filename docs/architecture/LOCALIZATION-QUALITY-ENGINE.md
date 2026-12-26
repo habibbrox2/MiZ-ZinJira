@@ -89,6 +89,7 @@ Every issue includes rule ID, rule version, severity, file path, optional line/c
   - `miz.queue.release` with `outcome: "completed"`
 - A task marked localization-required cannot complete with a missing, stale, invalid, or failed report.
 - Localization is marked required when an analyzed task touches locale-style paths (e.g. `locales/`, `i18n/`, `messages.bn.json`).
+- Localization is also required before any analysis when the task's changed files include locale-style paths. The gate reads changed files from the request or the latest queue checkpoint, so a missing report blocks `COMPLETED` and completed queue releases.
 - Existing state-machine states were preserved to avoid breaking the pinned state-machine contract. The gate wraps completion rather than adding new states.
 
 ## Exceptions
@@ -135,7 +136,7 @@ All tools:
 - JS/TS/PHP extraction is pattern-based and intentionally conservative; it is not a full AST parser.
 - YAML adapter handles simple key/value resources only.
 - Punctuation/formatting checks are heuristics and non-blocking suggestions.
-- Plugin-level completion paths and direct `TaskManager` calls do not run the gate.
+- Direct `TaskManager.transitionTask` calls run the gate only when a `completionGuard` is configured; the MCP server wiring injects the shared guard. Plugin completion paths pause tasks instead of marking them complete.
 - No AI provider is required; no semantic provider implementation is bundled.
 
 ## Rollback
@@ -148,4 +149,4 @@ All tools:
 ## Tests
 
 - `tests/unit/localization/localization-engine.test.ts` (30 tests): detection, Unicode, placeholders, markup, technical terms, mixed language, all adapters, duplicate/malformed keys, missing keys, untranslated, terminology, approved/unapproved exceptions, changed-file revalidation, unsafe paths, hash reproducibility, stale reports, completion gate, semantic reviewer fallback.
-- `tests/unit/mcp/localization-mcp.test.ts` (7 tests): tool surface, Zinjira auth, report storage, stale gate, completion blocking, traversal rejection, exceptions.
+- `tests/unit/mcp/localization-mcp.test.ts` (13 tests): tool surface, Zinjira auth, report storage, stale gate, completion blocking, traversal rejection, exceptions, and direct `TaskManager` completion guard.

@@ -2,11 +2,10 @@
  * MIZ Claude session tracker.
  *
  * Wraps a ClaudeAdapter start result into a durable session record that the
- * orchestrator can monitor and cancel. Claude runs as an optional diff-only
- * Reviewer — receives only the task Git diff and directly relevant context,
- * reports findings with severity/file/line/impact/remediation. No file edits,
- * no implementation commands, no Git state changes. All protected operations
- * route through the approval brokers.
+ * Zinjira can monitor and cancel. Claude runs as an optional Reviewer or
+ * Planner non-execution role — no file edits, no implementation commands, no
+ * Git state changes. All protected operations route through the approval
+ * brokers.
  */
 
 import type { AgentSession } from "../../core/task-types.js";
@@ -35,12 +34,14 @@ export class ClaudeSessionTracker {
     taskBrief: string,
     cwd: string,
     timeoutMs: number,
+    role?: "planner" | "reviewer",
   ): Promise<{ session: ClaudeSession; result: AgentResult }> {
     const result = await this.adapter.start({
       session,
       taskBrief,
       workingDirectory: cwd,
       timeoutMs,
+      ...(role ? { role } : {}),
     });
 
     const startedAt = new Date();

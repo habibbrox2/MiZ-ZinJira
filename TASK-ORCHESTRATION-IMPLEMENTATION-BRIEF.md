@@ -77,7 +77,7 @@ Phase 8 — tests / security / docs:
 
 EXECUTION PROTOCOL:
 1. Read AGENTS.md, relevant skills, current source/tests/docs. Respect repository instructions.
-2. Follow orchestrator role: architect read-only review first; developer implementation; reviewer read-only diff review; tester executes tests. If subagents are unavailable, state and proceed carefully.
+2. Follow Zinjira role: architect read-only review first; developer implementation; reviewer read-only diff review; tester executes tests. If subagents are unavailable, state and proceed carefully.
 3. Run one phase at a time. At end of each phase:
    - run relevant tests and TypeScript check if code changed;
    - security review of that phase's diff;

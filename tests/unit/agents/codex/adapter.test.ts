@@ -138,6 +138,26 @@ describe("Codex adapter", () => {
     ]);
     expect(result.exitCode).toBe(0);
     expect(result.terminated).toBe(false);
+    expect(mockSpawn.mock.calls[0][2].env.MADE_IN_ZINJIRA_AGENT_ROLE).toBe("planner");
+    expect(mockSpawn.mock.calls[0][2].env.SPECWEFT_AGENT_ROLE).toBe("planner");
+  });
+
+  it("supports the Reviewer role for Codex", async () => {
+    const proc = makeFakeProc();
+    mockSpawn.mockReturnValue(proc);
+    const adapter = makeAdapter();
+    const promise = adapter.start({
+      session: makeSession("sess_review", "task_review"),
+      taskBrief: "Review the task diff",
+      workingDirectory: "F:/Development/Tools/SpecWeft",
+      environment: [],
+      timeoutMs: 30000,
+      role: "reviewer",
+    });
+    proc.__triggerClose(0);
+    await promise;
+    expect(mockSpawn.mock.calls[0][2].env.MADE_IN_ZINJIRA_AGENT_ROLE).toBe("reviewer");
+    expect(mockSpawn.mock.calls[0][2].env.SPECWEFT_AGENT_ROLE).toBe("reviewer");
   });
 
   it("resumes the exact native Codex thread ID", async () => {
@@ -176,6 +196,85 @@ describe("Codex adapter", () => {
 
     proc.__triggerClose(0);
     await startPromise;
+  });
+
+  it("runs Codex with explicit DeepSeek model and provider settings from constructor options", async () => {
+    const proc = makeFakeProc();
+    mockSpawn.mockReturnValue(proc);
+    const adapter = new CodexAdapter({
+      executablePath: "fake-codex",
+      model: "deepseek-chat",
+      provider: {
+        id: "deepseek",
+        name: "DeepSeek",
+        baseUrl: "https://api.deepseek.com/v1",
+        envKey: "DEEPSEEK_API_KEY",
+        wireApi: "chat",
+      },
+      apiKey: "sk-deepseek-test",
+    });
+    const promise = adapter.start({
+      session: makeSession("sess_deepseek", "task_deepseek"),
+      taskBrief: "Write a specification for feature X",
+      workingDirectory: "F:/Development/Tools/SpecWeft",
+      environment: [],
+      timeoutMs: 30000,
+    });
+    proc.__triggerClose(0);
+    await promise;
+
+    const [cmd, args, options] = mockSpawn.mock.calls[0];
+    expect(cmd).toBe("fake-codex");
+    expect(args).toEqual([
+      "exec", "--json", "--cd", "F:/Development/Tools/SpecWeft",
+      "-m", "deepseek-chat",
+      "-c", 'model_provider="deepseek"',
+      "-c", 'model_providers.deepseek.name="DeepSeek"',
+      "-c", 'model_providers.deepseek.base_url="https://api.deepseek.com/v1"',
+      "-c", 'model_providers.deepseek.env_key="DEEPSEEK_API_KEY"',
+      "-c", 'model_providers.deepseek.wire_api="chat"',
+      "Write a specification for feature X",
+    ]);
+    expect(options.env.DEEPSEEK_API_KEY).toBe("sk-deepseek-test");
+    expect(options.env.OPENAI_API_KEY).toBe("sk-deepseek-test");
+  });
+
+  it("reads DeepSeek Codex settings from explicit environment variables", async () => {
+    const previous = {
+      MADE_IN_ZINJIRA_CODEX_MODEL: process.env.MADE_IN_ZINJIRA_CODEX_MODEL,
+      MADE_IN_ZINJIRA_CODEX_MODEL_PROVIDER: process.env.MADE_IN_ZINJIRA_CODEX_MODEL_PROVIDER,
+      MADE_IN_ZINJIRA_CODEX_BASE_URL: process.env.MADE_IN_ZINJIRA_CODEX_BASE_URL,
+      MADE_IN_ZINJIRA_CODEX_API_KEY: process.env.MADE_IN_ZINJIRA_CODEX_API_KEY,
+    };
+    process.env.MADE_IN_ZINJIRA_CODEX_MODEL = "deepseek-reasoner";
+    process.env.MADE_IN_ZINJIRA_CODEX_MODEL_PROVIDER = "deepseek";
+    process.env.MADE_IN_ZINJIRA_CODEX_BASE_URL = "https://api.deepseek.com/v1";
+    process.env.MADE_IN_ZINJIRA_CODEX_API_KEY = "sk-env-test";
+    try {
+      const proc = makeFakeProc();
+      mockSpawn.mockReturnValue(proc);
+      const adapter = new CodexAdapter({ executablePath: "fake-codex" });
+      const promise = adapter.start({
+        session: makeSession("sess_env", "task_env"),
+        taskBrief: "Review the task diff",
+        workingDirectory: "F:/Development/Tools/SpecWeft",
+        environment: [],
+        timeoutMs: 30000,
+      });
+      proc.__triggerClose(0);
+      await promise;
+      const [, args, options] = mockSpawn.mock.calls[0];
+      expect(args).toContain("-m");
+      expect(args).toContain("deepseek-reasoner");
+      expect(args).toContain('model_provider="deepseek"');
+      expect(args).toContain('model_providers.deepseek.base_url="https://api.deepseek.com/v1"');
+      expect(options.env.DEEPSEEK_API_KEY).toBe("sk-env-test");
+    } finally {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 
   it("isRunning reflects tracked sessions", async () => {

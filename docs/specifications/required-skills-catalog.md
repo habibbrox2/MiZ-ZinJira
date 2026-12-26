@@ -45,7 +45,7 @@ This catalog defines reusable specialist instructions required to build and veri
 - Do not enable any skill that instructs an agent to bypass approval or invoke unrestricted native tools.
 
 ## Recommended implementation order
-1. Architecture, blueprint engine and task orchestrator.
+1. Architecture, blueprint engine and Zinjira.
 2. Windows security engineering, secure path validation and process supervision.
 3. File/terminal approval, policy engine and audit logging.
 4. Agent adapters and workspace manager.

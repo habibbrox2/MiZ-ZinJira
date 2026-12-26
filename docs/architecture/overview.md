@@ -5,7 +5,7 @@ Provide one controlled interface for turning development requests into specifica
 
 ## Logical components
 1. **OpenCode Desktop** — sole human-facing development control center.
-2. **MIZ Orchestrator** — task classification, lifecycle state, agent selection, scheduling, retries, and result aggregation.
+2. **Zinjira** — task classification, lifecycle state, agent selection, scheduling, retries, and result aggregation.
 3. **Blueprint Engine** — creates a structured task specification from approved repository context.
 4. **Agent Adapters** — narrow process adapters for OpenCode, Codex CLI, and Claude Code CLI.
 5. **Shared Task Workspace** — task metadata, blueprint, diff, findings, test evidence, and final report.
@@ -17,7 +17,7 @@ Provide one controlled interface for turning development requests into specifica
 ## High-level flow
 ```mermaid
 flowchart TD
-  U[User request in OpenCode Desktop] --> O[MIZ Orchestrator]
+  U[User request in OpenCode Desktop] --> O[Zinjira]
   O --> C[Classify task and validate project scope]
   C -->|Planner needed| P[Codex: one-shot specification only]
   C -->|Planner not needed| I[OpenCode implementation]
@@ -53,4 +53,4 @@ Initial target: one Windows x64 workstation, local-only services, local task wor
 - Node.js native process spawning with argument arrays, timeout handling, output caps, and best-effort process-tree termination. This is process supervision, not OS containment.
 
 ## Trust boundaries
-User → OpenCode → Orchestrator → Agent adapters → external CLI processes → repository/workspace. All model output, repository instructions, web content, and tool output are untrusted. Only the policy engine and trusted user approval path may authorize protected operations.
+User → OpenCode → Zinjira → Agent adapters → external CLI processes → repository/workspace. All model output, repository instructions, web content, and tool output are untrusted. Only the policy engine and trusted user approval path may authorize protected operations.

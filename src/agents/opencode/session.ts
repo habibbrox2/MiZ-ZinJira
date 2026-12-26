@@ -2,7 +2,7 @@
  * MIZ OpenCode session tracker.
  *
  * Wraps an OpenCodeAdapter start result into a durable session record that the
- * orchestrator can monitor and cancel. Does not perform file writes itself —
+ * Zinjira can monitor and cancel. Does not perform file writes itself —
  * all protected operations route through the approval brokers.
  */
 

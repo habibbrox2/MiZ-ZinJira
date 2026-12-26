@@ -2,7 +2,7 @@
  * MIZ core task types.
  *
  * Shared, schema-free type definitions for tasks, projects, and agent sessions.
- * These are the canonical domain types used by the orchestrator, adapters,
+ * These are the canonical domain types used by Zinjira, adapters,
  * workspace, approval, and policy layers.
  */
 

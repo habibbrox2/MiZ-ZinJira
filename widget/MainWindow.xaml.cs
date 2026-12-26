@@ -89,7 +89,7 @@ namespace SpecWeftWidget
         private string GetSpecWeftStatus()
         {
             // Try to check SpecWeft task status
-            // This is a placeholder - in real implementation would check the orchestrator
+            // This is a placeholder - in real implementation would check Zinjira
             return _currentStatus;
         }
 

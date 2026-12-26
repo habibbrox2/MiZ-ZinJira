@@ -46,7 +46,7 @@
 
 | Component | Status |
 |---|---|
-| Orchestrator / state machine | Not implemented |
+| Zinjira / state machine | Not implemented |
 | Blueprint engine / schema | Format spec only |
 | Agent adapters | Not implemented |
 | Approval service / dashboard | Not implemented |

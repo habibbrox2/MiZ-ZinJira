@@ -14,21 +14,24 @@
 - Does not commit, push, merge, deploy, or perform destructive migrations without explicit authorization.
 - **Adapter:** Implemented (`src/agents/opencode/adapter.ts` + `session.ts`), 8 unit tests passing.
 
-## Codex CLI — Optional Planner
-- Runs at most once per task.
-- Produces a technical specification only.
+## Codex CLI — Optional Planner or Reviewer
+- As Planner: runs at most once per task and produces a technical specification only.
+- As Reviewer: receives only the task Git diff and directly relevant context and reports findings.
 - Must not edit files, create patches, execute implementation commands, or modify Git state.
-- Receives only the minimum project context needed for planning.
+- Receives only the minimum project context needed for the selected role.
 - If unavailable or quota-limited, task pauses or proceeds without planning only when risk permits.
-- **Adapter:** Implemented (`src/agents/codex/adapter.ts` + `session.ts`), 8 unit tests passing. Runs `codex <prompt>` with `--cwd`.
+- **Adapter:** Implemented (`src/agents/codex/adapter.ts` + `session.ts`), 13 unit tests passing. Runs `codex exec` with argument arrays. Supports `role: "planner" | "reviewer"` (default `planner`) and explicit DeepSeek/OpenAI-compatible model and provider settings through constructor options or environment variables.
 
-## Claude Code CLI — Optional Reviewer
-- Review is not mandatory for every task.
-- Receives only the task Git diff and directly relevant context.
-- Reports findings with severity, file/line, impact, and remediation.
+## Claude Code CLI — Optional Reviewer or Planner
+- As Reviewer: receives only the task Git diff and directly relevant context and reports findings with severity, file/line, impact, and remediation.
+- As Planner: runs at most once per task and produces a technical specification only.
 - Does not edit files or run implementation fixes.
 - Never performs a full-project audit as part of routine diff review.
-- **Adapter:** Implemented (`src/agents/claude/adapter.ts` + `session.ts`), 8 unit tests passing. Runs `claude --prompt <task>` with `--cwd`.
+- **Adapter:** Implemented (`src/agents/claude/adapter.ts` + `session.ts`), 11 unit tests passing. Runs `claude --print` with argument arrays. Supports `role: "planner" | "reviewer"` (default `reviewer`).
+
+## DeepSeek Harness — External Execution Delegate
+- Not an MIZ execution agent identity and not a Planner/Reviewer role. Zinjira may invoke it through the `miz.dsh.*` MCP tools.
+- **Bridge:** Existing `src/deepseek-harness-bridge.ts` and `miz.dsh.*` MCP tools are unchanged. They remain authorization-gated through the Zinjira MCP guard and are governed by the project lease and approval rules.
 
 ## Agent selection policy
 | Task | Planner | Reviewer |
@@ -53,7 +56,7 @@ If a required CLI is absent:
 1. Mark the dependency as `MISSING`.
 2. Create a scoped installation task for the designated operator/user.
 3. Include the official source, supported OS, required version range, and post-install verification commands.
-4. Do not install it from the orchestrator.
+4. Do not install it from Zinjira.
 5. Do not request credentials.
 6. Re-check executable path, version, and authentication status after the operator completes installation.
 

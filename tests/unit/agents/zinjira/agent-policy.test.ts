@@ -11,6 +11,8 @@ import {
   resolveCanonicalAgent,
   isAgentAuthorized,
   describeNonExecutionRole,
+  describeNonExecutionRoles,
+  resolveNonExecutionProfile,
   type AuthorizationAuditEntry,
 } from "../../../../src/agents/zinjira/agent-policy.js";
 
@@ -33,32 +35,65 @@ describe("Zinjira exclusive-agent policy", () => {
     }
   });
 
-  it("accepts documented backward-compatible aliases and marks them as legacy", () => {
-    for (const alias of ["opencode", "made-in-zinjira", "MIZ", "Zinjira"]) {
+  it("accepts documented aliases and marks them as legacy", () => {
+    for (const alias of ["made-in-zinjira", "MIZ", "Zinjira"]) {
       const decision = authorizeAgentExecution({ ...base, agentId: alias, action: "execute" });
       expect(decision.allowed).toBe(true);
       expect(decision.canonicalAgent?.id).toBe("zinjira");
     }
-    expect(resolveCanonicalAgent("opencode")?.legacyAlias).toBe(true);
+    expect(resolveCanonicalAgent("made-in-zinjira")?.legacyAlias).toBe(true);
     expect(resolveCanonicalAgent("zinjira")?.legacyAlias).toBe(false);
   });
 
-  it("rejects Codex as a planner that cannot execute or take over MIZ tasks", () => {
+  it("rejects the legacy opencode alias unless explicit legacy support is enabled", () => {
+    for (const agentId of ["opencode", "opencode-agent"]) {
+      const denied = authorizeAgentExecution({ ...base, agentId, action: "mcp" });
+      expect(denied.allowed).toBe(false);
+      expect(denied.ruleId).toBe("AGENT_LEGACY_ALIAS_DISABLED");
+      expect(resolveCanonicalAgent(agentId)).toBeNull();
+
+      const allowed = authorizeAgentExecution({
+        ...base, agentId, action: "mcp", allowLegacyOpencodeAlias: true,
+      });
+      expect(allowed.allowed).toBe(true);
+      expect(allowed.canonicalAgent?.id).toBe("zinjira");
+      expect(allowed.canonicalAgent?.legacyAlias).toBe(true);
+      expect(resolveCanonicalAgent(agentId, { allowLegacyOpencodeAlias: true })?.legacyAlias).toBe(true);
+    }
+  });
+
+  it("rejects Codex as a Planner/Reviewer role that cannot execute or take over MIZ tasks", () => {
     for (const action of ["execute", "delegate", "fallback", "orchestrate", "mcp", "queue", "resume"] as const) {
       const decision = authorizeAgentExecution({ ...base, agentId: "codex", action });
       expect(decision.allowed).toBe(false);
-      expect(decision.ruleId).toBe("AGENT_NOT_EXECUTOR_PLANNER");
+      expect(decision.ruleId).toBe("AGENT_NOT_EXECUTOR_PLANNER_REVIEWER");
     }
-    expect(describeNonExecutionRole("codex")).toBe("planner");
+    expect(describeNonExecutionRole("codex")).toBe("planner+reviewer");
+    expect(describeNonExecutionRoles("codex-cli")).toEqual(["planner", "reviewer"]);
   });
 
-  it("rejects Claude Code as a reviewer that cannot execute or take over MIZ tasks", () => {
+  it("rejects Claude Code as a Planner/Reviewer role that cannot execute or take over MIZ tasks", () => {
     for (const action of ["execute", "delegate", "fallback", "orchestrate", "mcp", "queue", "resume"] as const) {
       const decision = authorizeAgentExecution({ ...base, agentId: "claude", action });
       expect(decision.allowed).toBe(false);
-      expect(decision.ruleId).toBe("AGENT_NOT_EXECUTOR_REVIEWER");
+      expect(decision.ruleId).toBe("AGENT_NOT_EXECUTOR_PLANNER_REVIEWER");
     }
-    expect(describeNonExecutionRole("claude-code")).toBe("reviewer");
+    expect(describeNonExecutionRole("claude-code")).toBe("planner+reviewer");
+    expect(describeNonExecutionRoles("claude code")).toEqual(["planner", "reviewer"]);
+  });
+
+  it("rejects the DeepSeek Harness identity as an external execution delegate, not an MIZ execution agent or Planner/Reviewer role", () => {
+    for (const agentId of ["deepseek-harness", "deepseek harness", "deepseek_harness", "dsh", "dsh-cli"]) {
+      for (const action of ["execute", "delegate", "fallback", "orchestrate", "mcp", "queue", "resume"] as const) {
+        const decision = authorizeAgentExecution({ ...base, agentId, action });
+        expect(decision.allowed).toBe(false);
+        expect(decision.ruleId).toBe("AGENT_NOT_AUTHORIZED");
+      }
+      expect(resolveCanonicalAgent(agentId)).toBeNull();
+      expect(resolveNonExecutionProfile(agentId)).toBeNull();
+    }
+    expect(describeNonExecutionRole("deepseek-harness")).toBe("unknown");
+    expect(describeNonExecutionRoles("dsh")).toEqual([]);
   });
 
   it("rejects unknown agents and alias spoofing", () => {
@@ -98,7 +133,7 @@ describe("Zinjira exclusive-agent policy", () => {
     expect(entries[0]).toMatchObject({
       event: "agent.authorization.decided",
       allowed: false,
-      ruleId: "AGENT_NOT_EXECUTOR_PLANNER",
+      ruleId: "AGENT_NOT_EXECUTOR_PLANNER_REVIEWER",
       projectId: "proj_1",
       taskId: "task_1",
       agentId: "codex",

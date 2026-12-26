@@ -28,6 +28,8 @@ export interface AgentStartInput {
   readonly timeoutMs: number;
   /** Native CLI session/thread ID to resume; omitted for a new session. */
   readonly resumeFromSessionId?: string;
+  /** Optional non-execution role for adapters that support Planner and Reviewer. */
+  readonly role?: "planner" | "reviewer";
 }
 
 export interface AgentResult {

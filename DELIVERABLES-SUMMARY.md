@@ -131,4 +131,15 @@ F:\Development\Tools\MIZ\
 - Added the Localization Quality Engine in `src/localization/` with deterministic validation, JSON/JS/HTML/CSS/PHP/YAML/Markdown extraction, SHA-256 reports, stale-report detection, and a completion gate.
 - Added MCP localization tools and 48 new tests. Full suite now: **32 test files / 291 tests passed**; `tsc --noEmit` passed.
 - Detailed Phase 2 status and remaining gaps: `docs/audits/PHASE2-ACCEPTANCE-AUDIT.md`, `docs/audits/PHASE2-ACCEPTANCE-MATRIX.md`, `docs/plans/PHASE2-COMPLETION-PLAN.md`.
-- Phase 2 is still not formally signed off (criteria 4 and 7 remain Partial).
+- Phase 2 was still not formally signed off at that point (criteria 4 and 7 remained Partial).
+
+## Addendum — latest readiness update (2026-12-26)
+
+- Full suite: **34 test files / 313 tests passed**; `tsc --noEmit` passed.
+- Closed gaps: criterion 7 (focused MCP broker approval end-to-end test), localization missing-report completion gate for locale-style changed files, and fail-closed MCP Zinjira authorization when `agentId` is missing.
+- Criterion 3 closed by explicit scope acceptance (2026-12-26): production MCP filesystem, terminal, and browser handler adapters are accepted out of scope for Phase 2. The production MCP surface is the task/orchestration, git approval, and localization tool set.
+- Criterion 4 closed by the provider compatibility matrix test (`tests/unit/model-adapters/provider-compatibility-matrix.test.ts`) and explicit scope acceptance for uncovered adapters. The test covers the core protocol and Level 3 adapter. Level 1/2 and the OpenCode, Codex, and Claude CLI adapters are documented as uncovered and accepted out of scope. Do not claim universal deployment.
+- Criterion 8 closed by adding the fail-closed Zinjira identity guard to `.opencode/plugins/miz-task-orchestration.ts` context and write-permission hooks.
+- Criterion 9 closed by adding an optional fail-closed `completionGuard` to `TaskManager` and injecting the shared localization completion guard in `src/mcp/server.ts`.
+- Final decision: **NOT PRODUCTION READY**. Criteria 3, 4, 7, 8, and 9 are closed. Formal sign-off and merge remain pending PR checks and explicit authorization.
+- Detailed status: `docs/audits/PHASE2-ACCEPTANCE-AUDIT.md` and `docs/audits/PHASE2-ACCEPTANCE-MATRIX.md`.

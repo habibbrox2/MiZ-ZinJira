@@ -182,7 +182,7 @@ Do not invent unsupported APIs or assume that an MCP configuration is active mer
 
 Verify actual runtime connectivity.
 
-### B. MIZ Orchestrator
+### B. Zinjira
 
 Responsible for:
 
@@ -651,7 +651,7 @@ Do not repair global CLI configuration without approval.
 
 Validate documentation against implementation.
 
-### PHASE 3 — CORE ORCHESTRATOR
+### PHASE 3 — ZINJIRA CORE
 
 Implement:
 

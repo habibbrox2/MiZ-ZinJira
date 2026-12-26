@@ -15,8 +15,9 @@ MIZ is a local-first, free-first development control system that turns software 
 ## Core principles
 - OpenCode Desktop is the only user-facing development control center.
 - OpenCode is the primary implementation agent.
-- Codex CLI is an optional one-shot Planner; specification only.
-- Claude Code CLI is an optional diff-only Reviewer.
+- Codex CLI is an optional Planner or Reviewer; specification-only or diff-only.
+- Claude Code CLI is an optional Reviewer or Planner; diff-only or specification-only.
+- DeepSeek Harness is an optional Planner or Reviewer through the existing bridge.
 - Planner usage is limited to one call per task; review is optional.
 - Project scope, file writes, terminal commands, and Git operations are policy-checked and approval-gated when routed through MIZ; native agent tools may bypass these workflows.
 - Terminal commands routed through the MIZ approval broker run directly on the host (host-native mode); no separate sandbox or VM is required.
@@ -28,7 +29,7 @@ MIZ is a local-first, free-first development control system that turns software 
 - Phase 0 environment audit: performed on ALIF-HOME (see docs/baseline-report-2026-12-09.md).
 - Phase 1 shared instruction framework: complete (AGENTS.md, CLAUDE.md, usage-limits policy; CLI smoke tests passed).
 - Phase 2 contracts in code: implemented (state machine, blueprint schema, policy/approval types, workspace types, agent adapter contract).
-- Phase 3 core orchestrator: implemented (task manager, persistence, event handler, recovery, composition root).
+- Phase 3 Zinjira core: implemented (task manager, persistence, event handler, recovery, composition root).
 - Phase 4 agent adapters: implemented (OpenCode, Codex, Claude adapters with argument-array launch, detect, version, cancel, session tracker).
 - Phase 5 approval brokers: implemented (file-write + terminal approval, nonce binding, expiry, single-use, audit log, policy engine).
 - Phase 6 host-native execution: implemented for brokered terminal commands (Node.js spawn, shell disabled, environment allowlist, output caps, timeout/process-tree termination); host capability probe is informational only.
@@ -73,12 +74,12 @@ Use these concise prompts to interact with MIZ agents:
 /miz implement <task description>
 ```
 
-**Codex planner** (one-shot, spec only):
+**Planner** (Codex, Claude Code, or DeepSeek Harness; one-shot, spec only):
 ```
 /miz plan <task description>
 ```
 
-**Claude reviewer** (optional, diff-only):
+**Reviewer** (Codex, Claude Code, or DeepSeek Harness; optional, diff-only):
 ```
 /miz review <task ID>
 ```

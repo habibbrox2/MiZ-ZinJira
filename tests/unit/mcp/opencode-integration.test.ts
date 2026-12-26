@@ -47,6 +47,8 @@ function makeIntegration() {
     gitService,
     approvalManager,
     orchestrationStore,
+    // Match the MCP server wiring, which supplies a trusted host identity.
+    trustedHostAgentId: "zinjira",
   });
   return { persistence, integration, policyEngine, orchestrationStore, stateDirectory };
 }

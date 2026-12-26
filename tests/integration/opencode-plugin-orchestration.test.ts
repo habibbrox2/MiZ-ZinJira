@@ -47,7 +47,7 @@ function harness() {
   };
 }
 const context = (model = { providerID: "openai", id: "model-a" }) => ({
-  sessionID: "session-a", model, system: [], messages: [], options: {}, agent: "build",
+  sessionID: "session-a", model, system: [], messages: [], options: {}, agent: "zinjira",
   tools: {
     write: { description: "write", input: {} },
     bash: { description: "terminal", input: {} },
@@ -177,6 +177,39 @@ describe("OpenCode persistent orchestration hooks", () => {
       const event = { sessionID: "other-session", action: "write", resources: ["src/app.ts"], effect: "allow" };
       await h.permission()(event);
       expect(event.effect).toBe("deny");
+    } finally {
+      await dispose();
+    }
+  });
+
+  it("fails closed for non-Zinjira and missing plugin identities", async () => {
+    const h = harness();
+    const dispose = await (plugin as any).setup(h.ctx);
+    try {
+      const codexContext = context();
+      codexContext.sessionID = "session-codex";
+      codexContext.agent = "codex";
+      await h.hooks.get("context")!(codexContext);
+      expect(codexContext.tools.write).toBeUndefined();
+      expect(await h.store.getLockStatus("plugin-project")).toBeUndefined();
+      expect(codexContext.system.map((entry: any) => entry.text).join("\n"))
+        .toContain("AGENT_NOT_EXECUTOR_PLANNER_REVIEWER");
+
+      const missingContext = context();
+      missingContext.sessionID = "session-missing";
+      delete (missingContext as any).agent;
+      await h.hooks.get("context")!(missingContext);
+      expect(missingContext.tools.write).toBeUndefined();
+      expect(missingContext.system.map((entry: any) => entry.text).join("\n"))
+        .toContain("AGENT_IDENTITY_MISSING");
+
+      const claudePermission = {
+        sessionID: "session-claude", agent: "claude", action: "write",
+        resources: ["src/app.ts"], effect: "allow", message: "",
+      };
+      await h.permission()(claudePermission);
+      expect(claudePermission.effect).toBe("deny");
+      expect(claudePermission.message).toContain("AGENT_NOT_EXECUTOR_PLANNER_REVIEWER");
     } finally {
       await dispose();
     }

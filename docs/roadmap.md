@@ -25,7 +25,7 @@
 - One-shot Planner adapter contract.
 - Immutable blueprint revisions with content hash.
 
-## Phase 3 — Core Orchestrator
+## Phase 3 — Zinjira Core
 **Status:** Complete — implemented and tested.
 
 - OpenCode implementation adapter.

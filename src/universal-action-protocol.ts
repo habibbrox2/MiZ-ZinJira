@@ -55,7 +55,7 @@ export interface ProtocolMessage {
 }
 
 /**
- * Tool call message: from orchestrator to model.
+ * Tool call message: from Zinjira to model.
  */
 export interface ToolCallMessage extends ProtocolMessage {
   type: "tool_call";
@@ -66,7 +66,7 @@ export interface ToolCallMessage extends ProtocolMessage {
 }
 
 /**
- * Tool result message: from model to orchestrator.
+ * Tool result message: from model to Zinjira.
  */
 export interface ToolResultMessage extends ProtocolMessage {
   type: "tool_result";
@@ -115,7 +115,7 @@ export interface ApprovalDecisionMessage extends ProtocolMessage {
 }
 
 /**
- * Task completion message: from implementation to orchestrator.
+ * Task completion message: from implementation to Zinjira.
  */
 export interface TaskCompleteMessage extends ProtocolMessage {
   type: "task_complete";

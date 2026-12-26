@@ -13,6 +13,7 @@ import type {
   QualityGateResult,
   SourceFileInput,
 } from "./types.js";
+import type { TaskCompletionGuard } from "../core/task-manager.js";
 
 const LOCALE_PATH_PATTERN = /(?:^|\/)(?:locales?|i18n|l10n|lang|translations?|messages)(?:\/|\.|$)/i;
 const LOCALIZATION_EXTENSIONS = new Set([".json", ".yaml", ".yml", ".po", ".xliff", ".xlf", ".arb", ".properties"]);
@@ -85,6 +86,12 @@ export function evaluateQualityGate(
 export interface CompletionGuardInput {
   readonly taskId: string;
   readonly files?: ReadonlyArray<SourceFileInput>;
+  /**
+   * Files changed by the task (for example from the latest queue checkpoint).
+   * Locale-style paths here require a localization report even when no analysis
+   * has been run yet.
+   */
+  readonly changedFiles?: ReadonlyArray<string>;
   /** Force requirement even when no locale-style paths are present. */
   readonly requireLocalization?: boolean;
   readonly sourceLocale?: string;
@@ -124,7 +131,8 @@ export class LocalizationGateService {
     const required =
       input.requireLocalization === true ||
       this.requiredTasks.has(input.taskId) ||
-      (files ? isLocalizationRequired(files.map((f) => f.path)) : false);
+      (files ? isLocalizationRequired(files.map((f) => f.path)) : false) ||
+      (input.changedFiles ? isLocalizationRequired(input.changedFiles) : false);
 
     if (!required) {
       return { allowed: true, reason: "Localization validation is not required for this task", status: "NOT_REQUIRED" };
@@ -149,4 +157,29 @@ export class LocalizationGateService {
     }
     return { allowed: true, reason: "Localization quality gate passed", status: "PASS" };
   }
+}
+
+/**
+ * Build a TaskManager completion guard that uses the shared localization gate
+ * and the latest persisted queue checkpoint for changed files. Direct calls to
+ * TaskManager.transitionTask therefore obey the same completion gate as MCP.
+ */
+export function createLocalizationCompletionGuard(
+  gate: LocalizationGateService,
+  store: {
+    getCheckpoint(taskId: string): Promise<{ changedFiles: readonly string[] } | undefined> | { changedFiles: readonly string[] } | undefined;
+  },
+): TaskCompletionGuard {
+  return async ({ taskId }) => {
+    const checkpoint = await store.getCheckpoint(taskId);
+    const result = gate.checkCompletion({
+      taskId,
+      changedFiles: checkpoint?.changedFiles ?? [],
+    });
+    if (result.allowed) return { allowed: true };
+    return {
+      allowed: false,
+      reason: `Localization quality gate blocked completion (${result.status}): ${result.reason}`,
+    };
+  };
 }
