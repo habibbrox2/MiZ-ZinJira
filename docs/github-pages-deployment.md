@@ -63,7 +63,7 @@ If environment protection rules exist for `github-pages`, open the run and click
 
 1. Wait for the workflow to finish with a green check. The **Deploy static website** job shows the `page_url`.
 2. Open the site URL:
-   - Current URL: `https://habibbrox2.github.io/miz/` (repository `habibbrox2/miz`)
+   - Current URL: `https://habibbrox2.github.io/MiZ-ZinJira/` (repository `habibbrox2/MiZ-ZinJira`)
    - After the planned owner rename to the `miz-bangladesh-labs` organization: `https://miz-bangladesh-labs.github.io/miz/`
 3. Check these pages and links:
    - `/` (home)

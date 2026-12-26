@@ -9,7 +9,7 @@ Classification: Complex (security + task lifecycle + new engine).
 - Workspace: `F:\Development\Tools\MIZ`
 - Audited branch: `fix/opencode-miz-queue-tool-detection-20261225` (clean worktree, upstream tracked)
 - HEAD at audit time: `84afe22 docs: reconcile MIZ UAB phase 2 status`
-- Remote: `origin` = `git@github.com:habibbrox2/miz.git`
+- Remote: `origin` = `https://github.com/habibbrox2/MiZ-ZinJira.git`
 - Tags present: `v0.2.0`, `v0.3.0`
 - Package version: `0.3.0`
 - Scripts: `build` = `tsc`, `test` = `vitest run`, `lint` = `tsc --noEmit`
