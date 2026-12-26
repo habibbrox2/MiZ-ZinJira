@@ -178,6 +178,45 @@ describe("Codex adapter", () => {
     ]);
   });
 
+  it("does not pass --profile on codex exec resume even when a profile is configured", async () => {
+    const proc = makeFakeProc();
+    mockSpawn.mockReturnValue(proc);
+    const adapter = new CodexAdapter({ executablePath: "fake-codex", profile: "deepseek" });
+    const promise = adapter.start({
+      session: { ...makeSession("sess_resume_profile"), nativeSessionId: "thread-profile-123" },
+      taskBrief: "Continue from checkpoint",
+      workingDirectory: "F:/Development/Tools/SpecWeft",
+      timeoutMs: 30000,
+    });
+    proc.__triggerClose(0);
+    await promise;
+    const [, args] = mockSpawn.mock.calls[0];
+    expect(args).not.toContain("-p");
+    expect(args).not.toContain("--profile");
+    expect(args).not.toContain("deepseek");
+    expect(args).toEqual([
+      "exec", "resume", "thread-profile-123", "Continue from checkpoint", "--json",
+    ]);
+  });
+
+  it("keeps --profile for new codex runs when a profile is configured", async () => {
+    const proc = makeFakeProc();
+    mockSpawn.mockReturnValue(proc);
+    const adapter = new CodexAdapter({ executablePath: "fake-codex", profile: "deepseek" });
+    const promise = adapter.start({
+      session: makeSession("sess_new_profile", "task_new_profile"),
+      taskBrief: "Write a specification for feature X",
+      workingDirectory: "F:/Development/Tools/SpecWeft",
+      environment: [],
+      timeoutMs: 30000,
+    });
+    proc.__triggerClose(0);
+    await promise;
+    const [, args] = mockSpawn.mock.calls[0];
+    expect(args).toContain("-p");
+    expect(args).toContain("deepseek");
+  });
+
   it("cancel kills the process", async () => {
     const proc = makeFakeProc();
     mockSpawn.mockReturnValue(proc);

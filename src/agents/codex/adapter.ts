@@ -273,7 +273,7 @@ export class CodexAdapter implements AgentAdapter {
     return {};
   }
 
-  private buildCodexConfigArgs(): string[] {
+  private buildCodexConfigArgs(includeProfile = true): string[] {
     const args: string[] = [];
     if (this.model) {
       args.push("-m", this.model);
@@ -293,7 +293,7 @@ export class CodexAdapter implements AgentAdapter {
         args.push("-c", `model_providers.${this.providerId}.wire_api="${this.wireApi}"`);
       }
     }
-    if (this.profile) {
+    if (includeProfile && this.profile) {
       args.push("-p", this.profile);
     }
     for (const [key, value] of Object.entries(this.configOverrides)) {
@@ -366,10 +366,11 @@ export class CodexAdapter implements AgentAdapter {
     // Codex's supported non-interactive interface is "codex exec".
     // Resume uses the explicit thread ID; all arguments remain shell-free.
     const resumeId = input.resumeFromSessionId ?? input.session.nativeSessionId;
-    const configArgs = this.buildCodexConfigArgs();
+    const resumeConfigArgs = this.buildCodexConfigArgs(false);
+    const newRunConfigArgs = this.buildCodexConfigArgs(true);
     const args: string[] = resumeId
-      ? ["exec", "resume", resumeId, input.taskBrief, "--json", ...configArgs]
-      : ["exec", "--json", "--cd", input.workingDirectory, ...configArgs, input.taskBrief];
+      ? ["exec", "resume", resumeId, input.taskBrief, "--json", ...resumeConfigArgs]
+      : ["exec", "--json", "--cd", input.workingDirectory, ...newRunConfigArgs, input.taskBrief];
 
     const role = input.role ?? "planner";
     const proc = spawn(this.executablePath, args, {
