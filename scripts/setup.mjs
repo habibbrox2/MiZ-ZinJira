@@ -46,16 +46,25 @@ function updateOpenCodeConfig() {
 
   let config = {};
   if (existsSync(configPath)) {
-    config = JSON.parse(readFileSync(configPath, "utf8"));
+    const raw = readFileSync(configPath, "utf8");
+    try {
+      config = JSON.parse(raw);
+    } catch (error) {
+      throw new Error(`OpenCode config is not valid JSON: ${configPath}`);
+    }
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+      throw new Error(`OpenCode config must be a JSON object: ${configPath}`);
+    }
   }
 
-  if (!config.mcp || typeof config.mcp !== "object") {
+  if (!config.mcp || typeof config.mcp !== "object" || Array.isArray(config.mcp)) {
     config.mcp = {};
   }
-  if (!config.mcp.servers || typeof config.mcp.servers !== "object") {
+  if (!config.mcp.servers || typeof config.mcp.servers !== "object" || Array.isArray(config.mcp.servers)) {
     config.mcp.servers = {};
   }
 
+  // Merge only MIZ-specific fields. Preserve all other settings.
   config.mcp.servers.miz = {
     type: "local",
     command: ["node", serverPath],
@@ -63,7 +72,13 @@ function updateOpenCodeConfig() {
     codemode: false,
   };
 
-  config.default_agent = "build";
+  if (config.default_agent !== "build") {
+    config.default_agent = "build";
+  }
+
+  if (!existsSync(serverPath)) {
+    throw new Error(`Built MCP server not found: ${serverPath}. Run the build first.`);
+  }
 
   writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
   return configPath;
