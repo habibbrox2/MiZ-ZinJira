@@ -40,8 +40,11 @@ function openCodeConfigPath() {
   return join(homedir(), ".config", "opencode", "opencode.json");
 }
 
-function updateOpenCodeConfig() {
-  const configPath = openCodeConfigPath();
+export function updateOpenCodeConfig({
+  configPath = openCodeConfigPath(),
+  projectRoot = root,
+  serverPath = join(projectRoot, "dist", "src", "mcp", "server.js"),
+} = {}) {
   mkdirSync(dirname(configPath), { recursive: true });
 
   let config = {};
@@ -68,7 +71,7 @@ function updateOpenCodeConfig() {
   config.mcp.servers.miz = {
     type: "local",
     command: ["node", serverPath],
-    cwd: root,
+    cwd: projectRoot,
     codemode: false,
   };
 
@@ -110,9 +113,13 @@ function main() {
   console.log("2. Run MIZ with: pnpm run dev");
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
+const isMainModule =
+  process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMainModule) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
 }

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "zinjira",
+  "agents": {
+    "zinjira": {
+      "description": "The sole authorized MIZ execution agent for this project.",
+      "mode": "primary"
+    },
+    "build": {
+      "disabled": true
+    },
+    "plan": {
+      "disabled": true
+    },
+    "general": {
+      "disabled": true
+    },
+    "explore": {
+      "disabled": true
+    }
+  }
+}
