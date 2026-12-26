@@ -33,3 +33,6 @@ coverage/
 *.swp
 *.swo
 .DS_Store
+
+# OpenCode local dependencies
+.opencode/node_modules/
