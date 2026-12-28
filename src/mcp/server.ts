@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MIZ MCP server — stdio transport for OpenCode Desktop integration.
+ * MIZ MCP server - stdio transport for OpenCode Desktop integration.
  *
  * Each stdio client gets its own process, but all processes share a durable
  * SQL metadata database and a separately locked task-orchestration state file.
@@ -14,6 +14,7 @@ import {
 import { SqlPersistence } from "../core/persistence.js";
 import { EventHandler } from "../core/event-handler.js";
 import { TaskManager } from "../core/task-manager.js";
+
 import { GitService } from "../core/git-service.js";
 import {
   TaskOrchestrationStore,
@@ -24,6 +25,9 @@ import { ApprovalManager } from "../security/approval-manager.js";
 import { OpencodeIntegration } from "./opencode-integration.js";
 import { ZINJIRA_AGENT_ID } from "../agents/zinjira/agent-policy.js";
 import { LocalizationGateService, createLocalizationCompletionGuard } from "../localization/quality-gate.js";
+import { HybridMcpRepositoryManager } from "../hybrid-mcp-manager/repository-manager.js";
+import { HybridMcpTools } from "./hybrid-mcp-tools.js";
+
 
 async function main() {
   const orchestrationStatePath = defaultOrchestrationStatePath();
@@ -84,18 +88,30 @@ async function main() {
     localizationGate,
   });
 
+  const hybridManager = new HybridMcpRepositoryManager({
+    projectRoot: process.cwd(),
+  });
+  const hybridTools = new HybridMcpTools(hybridManager, trustedHostAgentId, approvalManager);
+
   const server = new Server(
     { name: "miz", version: "0.3.0" },
     { capabilities: { tools: {} } },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: integration.getTools(),
+    tools: [...integration.getTools(), ...hybridTools.getTools()],
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
-    const result = await integration.callTool(name as string, args ?? {});
+    const input = args && typeof args === "object" && !Array.isArray(args)
+      ? args as Record<string, unknown>
+      : {};
+    const result = name.startsWith("miz.mcp.")
+      ? await hybridTools.callTool(name, input)
+      : name === "miz.finish"
+      ? await integration.callTool(name as string, input)
+      : await integration.callTool(name as string, input);
     if (result.ok) {
       return {
         content: [{ type: "text", text: JSON.stringify(result.data, null, 2) }],

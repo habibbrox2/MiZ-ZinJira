@@ -36,6 +36,7 @@
     },
     "bin": {
         "miz": "dist/src/mcp/server.js",
+        "miz-mcp-manager": "dist/src/hybrid-mcp-manager/cli.js",
         "made-in-zinjira": "dist/src/mcp/server.js",
         "specweft": "dist/src/mcp/server.js"
     },

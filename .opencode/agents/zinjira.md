@@ -78,6 +78,26 @@ permissions:
   - action: miz_miz_git_branch
     resource: "*"
     effect: allow
+  # Exact Hybrid MCP Manager tools only. Mutation requests create approvals;
+  # execution consumes a single-use approval nonce after local human approval.
+  - action: miz_miz_mcp_repositories_list
+    resource: "*"
+    effect: allow
+  - action: miz_miz_mcp_repository_inspect
+    resource: "*"
+    effect: allow
+  - action: miz_miz_mcp_repository_clone_request
+    resource: "*"
+    effect: allow
+  - action: miz_miz_mcp_repository_fetch_request
+    resource: "*"
+    effect: allow
+  - action: miz_miz_mcp_repository_checkout_request
+    resource: "*"
+    effect: allow
+  - action: miz_miz_mcp_repository_operation_execute
+    resource: "*"
+    effect: allow
 ---
 
 # Zinjira — MIZ Execution Agent

@@ -768,6 +768,9 @@ export interface ApprovalImport {
     | "git.push"
     | "git.merge"
     | "git.remote.change"
+    | "mcp.repository.clone"
+    | "mcp.repository.fetch"
+    | "mcp.repository.checkout"
     | "network.egress"
     | "file.delete";
   target: string;

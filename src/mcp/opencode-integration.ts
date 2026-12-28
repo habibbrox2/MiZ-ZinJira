@@ -373,6 +373,15 @@ export class OpencodeIntegration {
         },
       },
       {
+        name: "miz.finish",
+        description: "Finish a MIZ task by transitioning it to COMPLETED status. Requires active project execution lock.",
+        inputSchema: {
+          type: "object" as const,
+          properties: { taskId: { type: "string" }, changedFiles: { type: "array", items: { type: "string" } } },
+          required: ["taskId"],
+        },
+      },
+      {
         name: "miz.list_approvals",
         description: "List pending approvals for a task (or all tasks if omitted).",
         inputSchema: {
@@ -832,6 +841,16 @@ export class OpencodeIntegration {
           const { taskId, reason } = args as { taskId: string; reason?: string };
           const ok = await this.taskManager.cancelTask(taskId, reason);
           return { ok, ...(ok ? { data: { cancelled: true } } : { error: `Cannot cancel task ${taskId}` }) };
+        }
+        case "miz.finish": {
+          const { taskId, changedFiles } = args as { taskId: string; changedFiles?: string[] };
+          if (!taskId) return { ok: false, error: "taskId is required" };
+          const gate = this.localizationGate.checkCompletion({ taskId, changedFiles });
+          if (!gate.allowed) {
+            return { ok: false, error: `Localization quality gate blocked completion (${gate.status}): ${gate.reason}` };
+          }
+          const result = await this.taskManager.transitionTask(taskId, "COMPLETED", undefined);
+          return result.ok ? { ok: true, data: result.task } : { ok: false, error: result.reason };
         }
         case "miz.list_approvals": {
           const { taskId } = args as { taskId?: string };
