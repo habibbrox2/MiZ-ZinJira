@@ -1,6 +1,7 @@
 # MIZ Phase 2 Acceptance Audit
 
 Date: 2026-12-26
+Revalidation: 2026-12-29
 Scope: Read-only audit of the MIZ repository before implementation.
 Classification: Complex (security + task lifecycle + new engine).
 
@@ -135,7 +136,7 @@ No inherited uncommitted changes existed at audit time. `src/deepseek-harness-br
 
 ## Latest verification
 
-- Full suite: **34 test files / 313 tests passed** (`node_modules/.bin/vitest.cmd run --reporter=dot`).
+- Full suite: **33 test files / 325 tests passed** (`node_modules/.bin/vitest.cmd run --reporter=dot`).
 - TypeScript check: `node_modules/.bin/tsc.cmd --noEmit` passed.
 - Closed since the first audit: criterion 3 (explicit scope acceptance), criterion 4 (provider compatibility matrix test plus documented scope acceptance), criterion 7 (focused MCP broker end-to-end approval test), localization missing-report completion gate, and fail-closed MCP Zinjira authorization when `agentId` is missing.
 

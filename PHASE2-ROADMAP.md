@@ -4,7 +4,7 @@
 
 **Phase 2: PARTIALLY VERIFIED (not formally complete).** Source implementations exist for Level 2/3 adapters, broker approval, MCP integration and argument-validator caching/batch validation. Level 2 (5 tests) and Level 3 (4 tests) targeted suites pass; MCP integration and the focused MCP broker approval end-to-end test are exercised in the repository suite. Criterion 4 is closed by the provider compatibility matrix test and explicit scope acceptance for uncovered adapters. Criterion 3 is closed by explicit scope acceptance for production filesystem/terminal/browser MCP handler adapters. Criterion 7 is closed.
 
-Current whole-repository validation: **34 test files / 313 tests passed**, plus TypeScript `tsc --noEmit` passed. The count is not a Phase 2-only test count. The previous `tests/test-level2-adapter.ts` and `tests/test-level3-adapter.ts` references were incorrect; actual paths are `tests/level2-adapter.test.ts` and `tests/level3-adapter.test.ts`.
+Current whole-repository validation: **33 test files / 325 tests passed**, plus TypeScript `tsc --noEmit` passed. The count is not a Phase 2-only test count. The previous `tests/test-level2-adapter.ts` and `tests/test-level3-adapter.ts` references were incorrect; actual paths are `tests/level2-adapter.test.ts` and `tests/level3-adapter.test.ts`.
 
 Criterion 4 is closed by `tests/unit/model-adapters/provider-compatibility-matrix.test.ts` and explicit scope acceptance for uncovered adapters (Level 1/2 and CLI adapters).
 
@@ -208,6 +208,6 @@ Phase 2 extends the MIZ-UAB Phase 1 foundations with core infrastructure improve
 - Added the Localization Quality Engine (`src/localization/`) and five localization MCP tools.
 - Added a localization completion gate on `COMPLETED` transitions and completed queue releases.
 - Earlier verification snapshot: full suite 32 files / 291 tests passed; `tsc --noEmit` passed.
-- Latest verification: full suite **34 files / 313 tests passed**; `tsc --noEmit` passed.
+- Latest verification: full suite **33 files / 325 tests passed**; `tsc --noEmit` passed.
 - Closed since the earlier addendum: criterion 3 (explicit scope acceptance), criterion 4 (provider compatibility matrix test plus scope acceptance for uncovered adapters), criterion 7 (broker end-to-end test), criterion 8 (plugin identity guard), criterion 9 (TaskManager completion guard), localization missing-report gate, fail-closed missing-`agentId` MCP authorization.
 - Phase 2 formal sign-off and production readiness remain pending PR checks. Status is tracked in `docs/audits/PHASE2-ACCEPTANCE-AUDIT.md` and `docs/audits/PHASE2-ACCEPTANCE-MATRIX.md`.

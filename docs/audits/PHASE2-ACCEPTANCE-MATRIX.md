@@ -1,8 +1,9 @@
 # MIZ Phase 2 Acceptance Matrix
 
 Date: 2026-12-26
+Revalidation: 2026-12-29
 Baseline: 29 test files / 243 tests, `tsc --noEmit` pass.
-Latest verification: **34 test files / 313 tests passed**, `tsc --noEmit` passed.
+Latest verification: **33 test files / 325 tests passed**, `tsc --noEmit` passed.
 Final decision: **NOT PRODUCTION READY / Phase 2 formal sign-off pending PR checks**. Criteria 3, 4, 7, 8, and 9 are closed.
 
 | # | Criterion | Status | Source | Dedicated tests | Risk | Gap |
